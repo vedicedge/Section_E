@@ -5,6 +5,7 @@ import { upcomingSchedule, nextSession } from '@/lib/schedule';
 import { seatsForStudent } from '@/lib/seating/repo';
 import { getTimetableConfig, membersOnly } from '@/lib/timetable/service';
 import { addDays, formatClock, formatDay, minutesNow, todayISO, toMinutes } from '@/lib/time';
+import { displayDayIndex } from '@/lib/today-day';
 import styles from './TodayInE.module.css';
 
 interface Props {
@@ -175,7 +176,8 @@ export async function TodayInE({ timetable, student }: Props) {
   ]);
   const seatByPlan = new Map(seats.filter((s) => s.seat).map((s) => [s.plan.id, s.seat!]));
   const today = todayISO();
-  const first = days[0];
+  // Once today's last class is over, show the next day with classes instead of an empty-feeling today.
+  const first = days[displayDayIndex(days, today, minutesNow())];
   const next = nextSession(days);
 
   const header = (
@@ -186,6 +188,10 @@ export async function TodayInE({ timetable, student }: Props) {
           {first && first.date === today ? (
             <>
               Today <em>in</em> E
+            </>
+          ) : first && first.date === addDays(today, 1) ? (
+            <>
+              Tomorrow <em>in</em> E
             </>
           ) : (
             <>
