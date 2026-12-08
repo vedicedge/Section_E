@@ -8,7 +8,7 @@ const TEMPLATE = `/**
  * Section E — timetable relay.
  * Runs inside YOUR Google account (the one that can open the restricted timetable) and sends the
  * workbook to the Section E website whenever it changes. Set up once: choose "setUp" in the
- * toolbar, press Run and allow access. After that it checks every 10 minutes on its own.
+ * toolbar, press Run and allow access. After that it checks every 2 hours on its own.
  */
 const FILE_ID = __FILE_ID__;
 const ENDPOINT = __ENDPOINT__;
@@ -40,7 +40,7 @@ function syncTimetable() {
 
 function setUp() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('syncTimetable').timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger('syncTimetable').timeBased().everyHours(2).create();
   syncTimetable();
 }
 `;

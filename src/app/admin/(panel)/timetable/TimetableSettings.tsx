@@ -15,7 +15,7 @@ const OPTIONS: { mode: Mode; title: string; text: string; badge?: string }[] = [
   {
     mode: 'relay',
     title: 'Restricted Google Sheet — Apps Script relay',
-    text: 'Runs from your Google account and sends changes every 10 minutes. No Google Cloud setup.',
+    text: 'Runs from your Google account and sends changes every 2 hours. No Google Cloud setup.',
     badge: 'Recommended for restricted sheets',
   },
   {
