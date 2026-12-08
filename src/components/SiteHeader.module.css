@@ -112,7 +112,7 @@
 }
 
 /* Up to 10 links (with Timetable, Attendance and Revision on) need about 1,050px; below that, the menu button. */
-@media (max-width: 1079px) {
+@media (max-width: 1179px) {
   .links {
     display: none;
   }

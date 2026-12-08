@@ -7,6 +7,7 @@ import { env } from '@/lib/env';
 import { openHomeworkCount } from '@/lib/homework/repo';
 import { pushConfigured, subscriptionStats } from '@/lib/push';
 import { listQuizzes } from '@/lib/quizzes/repo';
+import { pendingCount } from '@/lib/fun/repo';
 import { getTimetableDiagnostics, type TimetableDiagnostics } from '@/lib/timetable/service';
 import { formatDateTime, relativeTime } from '@/lib/time';
 import styles from '../admin.module.css';
@@ -48,7 +49,7 @@ function timetableSummary(tt: TimetableDiagnostics, now: number): { value: strin
 
 export default async function AdminHome() {
   await requireAdminPage();
-  const [[counts], quizzes, tt, openHomework, subscribers, attendance] = await Promise.all([
+  const [[counts], quizzes, tt, openHomework, subscribers, attendance, funWaiting] = await Promise.all([
     query<{ students: number; registered: number; plans: number; attempts: number }>(
       `SELECT (SELECT count(*)::int FROM students WHERE active) AS students,
               (SELECT count(*)::int FROM students WHERE active AND pin_hash IS NOT NULL) AS registered,
@@ -60,6 +61,7 @@ export default async function AdminHome() {
     openHomeworkCount(),
     pushConfigured() ? subscriptionStats() : Promise.resolve(null),
     attendanceSummary(),
+    pendingCount(),
   ]);
   const live = quizzes.filter((q) => q.phase === 'live').length;
   const drafts = quizzes.filter((q) => q.phase === 'draft').length;
@@ -124,6 +126,11 @@ export default async function AdminHome() {
                 ? `${plural(subscribers.devices, 'device')} · a push the evening before homework is due`
                 : `${plural(subscribers.devices, 'device')} · set CRON_SECRET so the evening reminder runs`}
           </span>
+        </Link>
+        <Link href="/admin/fun" className={styles.card} data-testid="fun-card">
+          <span className={styles.cardLabel}>Fun corner</span>
+          <span className={`${styles.cardValue} tabular`}>{funWaiting}</span>
+          <span className={styles.cardNote}>{funWaiting ? `${funWaiting === 1 ? 'post' : 'posts'} waiting for your approval` : 'Nothing waiting for approval'}</span>
         </Link>
         <Link href="/admin/attendance" className={styles.card}>
           <span className={styles.cardLabel}>Attendance</span>
