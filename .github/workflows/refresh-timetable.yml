@@ -5,9 +5,9 @@
 # This asks the site to re-download it every 3 hours. It uses the site's public, rate-limited
 # refresh endpoint, so no secret is needed. GitHub may start scheduled runs a few minutes late.
 #
-# In "relay" mode (the Apps Script pushes the sheet every ~10 minutes) there is nothing to pull,
-# so the job instead checks the relay is alive: if it hasn't checked in for 45 minutes the run
-# fails, shows red, and GitHub emails a notice — so a stuck relay is noticed within ~3 hours.
+# In "relay" mode (the Apps Script pushes the sheet every 2 hours) there is nothing to pull,
+# so the job instead checks the relay is alive: if it hasn't checked in for 5 hours the run
+# fails, shows red, and GitHub emails a notice — so a stuck relay is noticed within ~8 hours.
 #
 # Run it by hand from the Actions tab ("Refresh timetable" → "Run workflow").
 
@@ -71,8 +71,8 @@ jobs:
             fi
             age=$(( $(date -u +%s) - $(date -u -d "$checked" +%s) ))
             mins=$(( age / 60 ))
-            if [ "$age" -gt 2700 ]; then
-              echo "::error::The Apps Script relay last checked in ${mins} minutes ago (at $checked). It normally checks in every 10 minutes — open the Apps Script project and look at its trigger and executions."
+            if [ "$age" -gt 18000 ]; then
+              echo "::error::The Apps Script relay last checked in ${mins} minutes ago (at $checked). It normally checks in every 2 hours — open the Apps Script project and look at its trigger and executions."
               exit 1
             fi
             echo "Relay is alive: last check-in ${mins} minutes ago ($checked)."

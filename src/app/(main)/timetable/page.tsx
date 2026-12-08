@@ -224,7 +224,7 @@ async function TimetableBody() {
       </div>
       {quiet ? (
         <p className={`notice notice--warn ${styles.notice}`} role="status">
-          The timetable normally updates itself every 10 minutes, but the Google relay last checked in {relativeTime(checkedAt)}. This copy may be out of
+          The timetable normally updates itself every 2 hours, but the Google relay last checked in {relativeTime(checkedAt)}. This copy may be out of
           date — confirm anything important with your class representative.
         </p>
       ) : state.status === 'stale' && error ? (

@@ -1,5 +1,5 @@
 /**
- * When the Apps Script relay checks in (every 10 minutes) it tells us the sheet's "last edited"
+ * When the Apps Script relay checks in (every 2 hours) it tells us the sheet's "last edited"
  * time, and we answer whether we need the workbook itself.
  *
  * We ask for it when anything about our copy is in doubt — and, regardless of the edit time, at

@@ -87,8 +87,8 @@ export type TimetableState =
 const CONFIG_KEY = 'timetable.config';
 const CACHE_KEY = 'timetable.cache';
 const CHANGE_WINDOW_MS = 72 * 3600 * 1000;
-/** The relay script runs every ~10 minutes; after this long without a heartbeat the copy is flagged. */
-export const RELAY_QUIET_MS = 2 * 3600 * 1000;
+/** The relay script runs every 2 hours (Apps Script can only repeat every 1/2/4/6/8/12 h); after this long without a heartbeat (two missed runs plus slack) the copy is flagged. */
+export const RELAY_QUIET_MS = 5 * 3600 * 1000;
 
 /* ------------------------------------------------------------------ config */
 

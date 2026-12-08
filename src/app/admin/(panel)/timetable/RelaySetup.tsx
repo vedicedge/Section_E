@@ -53,7 +53,7 @@ export function RelaySetup({ d, now, onSaved }: PanelProps) {
     setBusy(null);
     if (!res.ok) return setStatus({ kind: 'error', text: res.error });
     onSaved(res.data.diagnostics);
-    setStatus({ kind: 'ok', text: 'Switched back to the relay. Its next run, within 10 minutes, brings the timetable up to date.' });
+    setStatus({ kind: 'ok', text: 'Switched back to the relay. Its next run, within 2 hours, brings the timetable up to date.' });
   }
 
   async function copyScript() {
@@ -232,7 +232,7 @@ export function RelaySetup({ d, now, onSaved }: PanelProps) {
           </span>
         </li>
         <li>
-          <span>That’s it: it checks every 10 minutes and sends changes.</span>
+          <span>That’s it: it checks every 2 hours and sends changes.</span>
         </li>
       </ol>
       <ul className={`hint ${css.hintList}`}>
