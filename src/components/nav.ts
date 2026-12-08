@@ -16,5 +16,6 @@ export function navLinks(timetable: boolean, attendance: boolean, revision = fal
     { href: '/groups', label: 'My groups' },
     { href: '/announcements', label: 'Announcements' },
     { href: '/posters', label: 'Posters' },
+    { href: '/fun', label: 'Fun corner' },
   ];
 }

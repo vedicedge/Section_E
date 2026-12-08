@@ -372,4 +372,33 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (roll_no, question_id)
   );
   `,
+
+  // 15 — Fun corner: memes and stickers students post (live only after the admin approves), and
+  //      their 😂🔥💀 reactions. Images are small (shrunk in the browser) and kept here like posters.
+  `
+  CREATE TABLE fun_posts (
+    id          TEXT PRIMARY KEY,
+    lane        TEXT NOT NULL CHECK (lane IN ('section', 'ooc', 'sticker')),
+    roll_no     TEXT NOT NULL,
+    caption     TEXT,
+    mime        TEXT NOT NULL,
+    image       BYTEA,
+    width       INTEGER NOT NULL,
+    height      INTEGER NOT NULL,
+    bytes       INTEGER NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'live', 'declined')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewed_at TIMESTAMPTZ
+  );
+  CREATE INDEX fun_posts_lane_idx ON fun_posts (status, lane, created_at DESC);
+  CREATE INDEX fun_posts_roll_idx ON fun_posts (roll_no, created_at DESC);
+
+  CREATE TABLE fun_reactions (
+    post_id    TEXT NOT NULL REFERENCES fun_posts(id) ON DELETE CASCADE,
+    roll_no    TEXT NOT NULL,
+    kind       TEXT NOT NULL CHECK (kind IN ('laugh', 'fire', 'skull')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, roll_no, kind)
+  );
+  `,
 ];

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 
 const FIXTURES = join(import.meta.dirname, '.fixtures');
 
@@ -17,6 +18,35 @@ async function signIn(page: Page, roll: string, pin: string) {
   await page.getByLabel('Your 4-digit PIN').fill(pin);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/seat/);
+}
+
+/** A real, solid-colour PNG of any size (with alpha), built without any image library. */
+function makePng(w: number, h: number): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Buffer) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = crcTable[(c ^ b) & 255]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([len, body, sum]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(new Array(w).fill([240, 54, 15, 255]).flat())]);
+  const raw = Buffer.concat(new Array(h).fill(row));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
 let recoveryCode = '';
@@ -1270,5 +1300,92 @@ ${istDay(5)}, MM II, End-term exam`);
     await admin.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(visibility).toContainText('Hidden from students until');
     await Promise.all([visitor.close(), student.close(), admin.close()]);
+  });
+
+  test('fun corner: students post memes and stickers, the admin approves, the section reacts', async ({ browser }) => {
+    const stamp = Date.now().toString(36);
+    const caption = `meme-${stamp}`;
+    const student = await browser.newPage();
+    await signIn(student, '26PGDM902', '2468');
+
+    // 1. Post a meme: it waits for approval and only its poster sees it.
+    await student.goto('/fun');
+    await student.getByRole('button', { name: '+ Post' }).click();
+    await student.getByLabel('Image').setInputFiles({ name: 'meme.png', mimeType: 'image/png', buffer: makePng(600, 400) });
+    await student.getByLabel('Caption (optional)').fill(caption);
+    await student.getByRole('button', { name: 'Send for approval' }).click();
+    await expect(student.getByText('Sent to the admin for approval')).toBeVisible();
+    await expect(student.getByTestId('fun-mine-item').filter({ hasText: caption })).toContainText('Waiting for approval');
+    await expect(student.getByTestId('lane-section')).not.toContainText(caption);
+
+    const admin = await browser.newPage({ storageState: adminState });
+    await admin.goto('/admin/fun');
+    const queued = admin.getByTestId('fun-queue-item').filter({ hasText: caption });
+    await expect(queued).toContainText('Test Student 902');
+    const src = await queued.locator('img').getAttribute('src');
+    expect(src).toMatch(/^\/api\/fun\/[\w-]+\/image$/);
+
+    // 2. Another student can't see the waiting image, can't post a fake image, a wrong-size sticker or a 6th post in a day.
+    const otherContext = await browser.newContext();
+    const other = await otherContext.newPage();
+    await signIn(other, '26PGDM904', '1357');
+    expect((await other.request.get(src!)).status()).toBe(404);
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
+    const post = (lane: string, buffer: Buffer, name = 'x.png', mimeType = 'image/png') =>
+      other.request.post('/api/fun', { multipart: { lane, caption: `api-${stamp}`, file: { name, mimeType, buffer } } });
+    expect((await post('section', svg, 'x.webp', 'image/webp')).status()).toBe(422);
+    expect((await post('sticker', makePng(300, 300))).status()).toBe(422);
+    for (let i = 0; i < 5; i++) expect((await post('ooc', makePng(20 + i, 20))).status()).toBe(200);
+    const sixth = await post('ooc', makePng(30, 20));
+    expect(sixth.status()).toBe(429);
+
+    // 3. The admin approves it: it's on the wall with the poster's short name, never the roll number.
+    await queued.getByRole('button', { name: 'Approve' }).click();
+    await expect(admin.getByRole('status').filter({ hasText: 'on the wall now' })).toBeVisible();
+    await other.goto('/fun');
+    const card = other.getByTestId('lane-section').getByTestId('fun-post').filter({ hasText: caption });
+    await expect(card).toContainText('Test 9.');
+    expect(await other.content()).not.toContain('26PGDM902');
+    expect((await other.request.get(src!)).headers()['cache-control']).toContain('immutable');
+
+    // 4. Reactions toggle, once each per person.
+    await card.getByRole('button', { name: /Laughing/ }).click();
+    await expect(card.getByTestId('count-laugh')).toHaveText('1');
+    await card.getByRole('button', { name: /Laughing/ }).click();
+    await expect(card.getByTestId('count-laugh')).toHaveText('0');
+
+    // 5. A sticker: fitted to 512×512 in the browser, approved, then saved for WhatsApp.
+    await student.goto('/fun');
+    await student.getByRole('button', { name: '+ Post' }).click();
+    await student.getByRole('radio', { name: /Stickers/ }).check();
+    await student.getByLabel('Image').setInputFiles({ name: 's.png', mimeType: 'image/png', buffer: makePng(400, 300) });
+    await student.getByLabel('Caption (optional)').fill(`sticker-${stamp}`);
+    await student.getByRole('button', { name: 'Send for approval' }).click();
+    await expect(student.getByText('Sent to the admin for approval')).toBeVisible();
+    await admin.reload();
+    await admin.getByTestId('fun-queue-item').filter({ hasText: `sticker-${stamp}` }).getByRole('button', { name: 'Approve' }).click();
+    await expect(admin.getByRole('status').filter({ hasText: 'on the wall now' })).toBeVisible();
+    await student.goto('/fun');
+    const sticker = student.getByTestId('lane-sticker').getByTestId('fun-post').filter({ hasText: `sticker-${stamp}` });
+    await expect(sticker.getByRole('button', { name: 'Save for WhatsApp' })).toBeVisible();
+    const size = await sticker.locator('img').evaluate((img: HTMLImageElement) => (img.complete ? [img.naturalWidth, img.naturalHeight] : null));
+    expect(size).toEqual([512, 512]);
+
+    // 6. Declining deletes; taking down removes it from the wall; visitors are asked to register.
+    await admin.reload();
+    await admin.getByTestId('fun-queue-item').filter({ hasText: `api-${stamp}` }).first().getByRole('button', { name: 'Decline' }).click();
+    await expect(admin.getByText('Declined and deleted.')).toBeVisible();
+    const liveItem = admin.getByTestId('fun-live-item').filter({ hasText: caption });
+    await liveItem.getByRole('button', { name: 'Take down' }).click();
+    await liveItem.getByRole('button', { name: 'Yes, take it down' }).click();
+    await expect(admin.getByText('Taken down.')).toBeVisible();
+    await other.reload();
+    await expect(other.getByTestId('lane-section')).not.toContainText(caption);
+    const visitor = await browser.newPage();
+    await visitor.goto('/fun');
+    await expect(visitor.getByRole('link', { name: 'Register to see it' })).toBeVisible();
+    expect((await visitor.request.get('/fun/section')).status()).toBe(200);
+
+    await Promise.all([visitor.close(), otherContext.close(), student.close(), admin.close()]);
   });
 });

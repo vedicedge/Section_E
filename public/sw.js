@@ -46,7 +46,7 @@ const STATIC_LIMIT = 200;
 const NETWORK_TIMEOUT_MS = 8000;
 
 /** Student pages worth keeping for offline use. Admin, sign-in, test attempts and results are not. */
-const OFFLINE_PAGES = [/^\/$/, /^\/seat$/, /^\/timetable$/, /^\/homework$/, /^\/attendance$/, /^\/groups$/, /^\/study$/, /^\/announcements$/, /^\/tests$/, /^\/tests\/mistakes$/];
+const OFFLINE_PAGES = [/^\/$/, /^\/seat$/, /^\/timetable$/, /^\/homework$/, /^\/attendance$/, /^\/groups$/, /^\/study$/, /^\/announcements$/, /^\/tests$/, /^\/tests\/mistakes$/, /^\/fun$/];
 const STATIC_PATHS = [/^\/_next\/static\//, /^\/fonts\//];
 
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
