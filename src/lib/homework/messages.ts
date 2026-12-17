@@ -46,7 +46,7 @@ export function reminderPayload(items: MessageItem[], date: string): PushPayload
   return {
     title: `Due tomorrow · ${n} task${n === 1 ? '' : 's'}`,
     body: clip(lines.join(' · '), 180),
-    url: '/homework',
+    url: '/alerts',
     tag: `homework-due-${date}`,
   };
 }
@@ -58,14 +58,14 @@ export function newHomeworkPayload(items: MessageItem[], today: string): PushPay
     return {
       title: `New homework · ${i.subjectCode}`,
       body: clip(`${i.title} — due ${dueLabel(i.due, today)}`, 180),
-      url: '/homework',
+      url: '/alerts',
       tag: `homework-new-${i.subjectCode}`,
     };
   }
   return {
     title: `${items.length} new homework tasks`,
     body: clip(items.map((i) => `${i.subjectCode}: ${clip(i.title, 40)}`).join(' · '), 180),
-    url: '/homework',
+    url: '/alerts',
     tag: 'homework-new',
   };
 }
@@ -77,5 +77,5 @@ export function whatsappText(items: MessageItem[], date: string, today: string, 
     const time = i.due.time ? ` — ${i.dueMode === 'next_class' ? 'class at ' : ''}${formatClock(i.due.time)}` : '';
     return `• *${i.subjectCode}* ${i.title.replace(/\s+/g, ' ').trim()}${time}`;
   });
-  return [`📚 Section E · ${heading}`, '', ...lines, ...(siteUrl ? ['', `Tick it off: ${siteUrl.replace(/\/$/, '')}/homework`] : [])].join('\n');
+  return [`📚 Section E · ${heading}`, '', ...lines, ...(siteUrl ? ['', `Tick it off: ${siteUrl.replace(/\/$/, '')}/alerts`] : [])].join('\n');
 }

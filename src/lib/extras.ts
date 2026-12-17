@@ -3,7 +3,7 @@ import { query, queryOne } from './db';
 import { newId } from './crypto';
 import { todayISO } from './time';
 
-/** Event posters (shown as a pop-up between two dates) and mock tests hosted as Claude artifacts. */
+/** Event posters (shown on /alerts between two dates) and mock tests hosted as Claude artifacts. */
 
 export interface Promotion {
   id: string;

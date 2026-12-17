@@ -1,0 +1,62 @@
+/* The home page's Alerts card, above the headline. */
+
+.card {
+  max-width: 720px;
+  margin: 0 auto 28px;
+  padding: 16px 18px 6px;
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  color: var(--ink);
+  text-align: left;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+.title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.line {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 2px 14px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+}
+.label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.text {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.meta {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.line:hover .text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

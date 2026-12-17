@@ -20,7 +20,7 @@ export default async function AdminAnnouncements() {
           <p className={styles.lede}>
             A notice for the whole section. It is sent as a notification to every phone with reminders on
             {subs ? ` (${subs.students} of ${students} students right now)` : ''}, shown on the home page until each student has seen it, and kept
-            on the Announcements page. You see how many have seen it, never who. Use “Share to WhatsApp” to post it in the class group too.
+            under Notices on the Alerts page. You see how many have seen it, never who. Use “Share to WhatsApp” to post it in the class group too.
           </p>
         </div>
       </header>

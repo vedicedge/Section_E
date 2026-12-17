@@ -373,7 +373,7 @@ export const MIGRATIONS: string[] = [
   );
   `,
 
-  // 15 — Fun corner: memes and stickers students post (live only after the admin approves), and
+  // 15 — Fun corner (removed from the site in January 2027; the tables stay, unused): memes and stickers students post (live only after the admin approves), and
   //      their 😂🔥💀 reactions. Images are small (shrunk in the browser) and kept here like posters.
   `
   CREATE TABLE fun_posts (

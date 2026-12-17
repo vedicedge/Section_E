@@ -21,7 +21,7 @@ export function whatsappMessage(a: AnnouncementText, siteUrl: string): string {
   const lines = [`*${a.title.trim()}*`];
   if (a.body.trim()) lines.push('', a.body.trim());
   if (a.link) lines.push('', a.link);
-  lines.push('', `Section E · ${siteUrl.replace(/\/+$/, '')}/announcements`);
+  lines.push('', `Section E · ${siteUrl.replace(/\/+$/, '')}/alerts`);
   return lines.join('\n');
 }
 

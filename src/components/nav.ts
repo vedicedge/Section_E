@@ -8,14 +8,11 @@ export function navLinks(timetable: boolean, attendance: boolean, revision = fal
   return [
     { href: '/seat', label: 'My seat' },
     ...(timetable ? [{ href: '/timetable', label: 'Timetable' }] : []),
-    { href: '/homework', label: 'Homework' },
+    { href: '/alerts', label: 'Alerts' },
     ...(attendance ? [{ href: '/attendance', label: 'Attendance' }] : []),
     { href: '/tests', label: 'Mock tests' },
     ...(revision ? [{ href: '/revision', label: 'Revision' }] : []),
     { href: '/study', label: 'Study material' },
     { href: '/groups', label: 'My groups' },
-    { href: '/announcements', label: 'Announcements' },
-    { href: '/posters', label: 'Posters' },
-    { href: '/fun', label: 'Fun corner' },
   ];
 }

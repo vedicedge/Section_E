@@ -91,7 +91,7 @@ export default async function AdminHomework({ searchParams }: Props) {
           </h1>
           <p className={styles.lede}>
             At the end of each day, write what was set against each subject. “Next class” deadlines follow the live timetable — if the class moves, the
-            deadline moves with it. Students see it on their Homework page and get a reminder the evening before it is due.
+            deadline moves with it. Students see it on their Alerts page and get a reminder the evening before it is due.
           </p>
         </div>
       </header>

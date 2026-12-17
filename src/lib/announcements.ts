@@ -2,12 +2,13 @@ import 'server-only';
 import { query, queryOne } from './db';
 import { newId } from './crypto';
 import { pushConfigured, sendPush } from './push';
+import type { Notice } from './alerts';
 import { pushBody } from './announcement-text';
 import { todayISO } from './time';
 
 /**
  * Notices from the admin to the whole section. Each one is pushed to every subscribed device once,
- * shown on the home page until the student has seen it, and listed on /announcements.
+ * shown on the home page until the student has seen it, and listed on /alerts.
  * "Seen" is kept per student only to count it: the admin sees a number, never who.
  */
 
@@ -62,16 +63,23 @@ export async function liveAnnouncements(today = todayISO()): Promise<Announcemen
   return rows.map(toAnnouncement);
 }
 
-/** The newest live announcement this student hasn't seen yet (for the home-page banner). */
-export async function unseenAnnouncement(rollNo: string, today = todayISO()): Promise<(Announcement & { more: number }) | null> {
-  const rows = await query<Row>(
-    `SELECT ${COLS} FROM announcements a
-     WHERE ${LIVE} AND NOT EXISTS (SELECT 1 FROM announcement_seen s WHERE s.announcement_id = a.id AND s.roll_no = $2)
-     ORDER BY a.created_at DESC`,
+/** The live announcements with whether this student has seen each, newest first. */
+export async function noticesFor(rollNo: string, today = todayISO()): Promise<Notice[]> {
+  const rows = await query<Row & { seen: boolean }>(
+    `SELECT ${COLS}, EXISTS (SELECT 1 FROM announcement_seen s WHERE s.announcement_id = a.id AND s.roll_no = $2) AS seen
+     FROM announcements a WHERE ${LIVE} ORDER BY a.created_at DESC`,
     [today, rollNo],
   );
-  if (!rows.length) return null;
-  return { ...toAnnouncement(rows[0]!), more: rows.length - 1 };
+  return rows.map((r) => ({ id: r.id, title: r.title, body: r.body, link: r.link, createdAt: new Date(r.created_at).toISOString(), seen: r.seen }));
+}
+
+export async function unseenNoticeCount(rollNo: string, today = todayISO()): Promise<number> {
+  const row = await queryOne<{ n: number }>(
+    `SELECT count(*)::int AS n FROM announcements a
+     WHERE ${LIVE} AND NOT EXISTS (SELECT 1 FROM announcement_seen s WHERE s.announcement_id = a.id AND s.roll_no = $2)`,
+    [today, rollNo],
+  );
+  return Number(row?.n ?? 0);
 }
 
 export async function markSeen(rollNo: string, ids: string[]) {
@@ -103,7 +111,7 @@ export async function createAnnouncement(input: AnnouncementInput): Promise<{ id
     input.expiresOn,
   ]);
   if (!input.notify || !pushConfigured()) return { id, pushed: null, failed: 0 };
-  const result = await sendPush('all', { title: input.title, body: pushBody(input), url: '/announcements', tag: `announcement-${id}` });
+  const result = await sendPush('all', { title: input.title, body: pushBody(input), url: '/alerts', tag: `announcement-${id}` });
   await query('UPDATE announcements SET pushed = $2 WHERE id = $1', [id, result.sent]);
   return { id, pushed: result.sent, failed: result.failed };
 }

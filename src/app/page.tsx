@@ -10,10 +10,9 @@ import { openHomeworkCount } from '@/lib/homework/repo';
 import { countStudyMaterials } from '@/lib/study';
 import { myGroups } from '@/lib/groups/repo';
 import { Reveal } from '@/components/Reveal';
-import { unseenAnnouncement } from '@/lib/announcements';
-import { AnnouncementBanner } from '@/components/AnnouncementBanner';
-import { PosterStrip } from '@/components/PosterStrip';
-import { activePromotions } from '@/lib/extras';
+import { pushConfigured } from '@/lib/push';
+import { ReminderPrompt } from '@/components/ReminderPrompt';
+import { AlertsCard } from './AlertsCard';
 import { TodayInE, TodaySkeleton } from './TodayInE';
 import { ComingUp } from './ComingUp';
 import { ScrollStory } from './ScrollStory';
@@ -51,10 +50,10 @@ const ICONS = {
       <path d="M9 24v6M27 24v6M10 14V8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   ),
-  homework: (
+  alerts: (
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden>
-      <rect x="7" y="5" width="22" height="27" rx="4" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M12 13h12M12 19h12M12 25h7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M18 5c-6 0-9 4.4-9 10v6l-3 5h24l-3-5v-6c0-5.6-3-10-9-10z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M14.5 30c.7 1.3 2 2 3.5 2s2.800-.7 3.5-2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   ),
   attendance: (
@@ -127,7 +126,7 @@ interface Tool {
 
 export default async function Home() {
   const studentLoad = getStudent();
-  const [s, student, timetable, h, studyCount, groupCount, notice, posters] = await Promise.all([
+  const [s, student, timetable, h, studyCount, groupCount] = await Promise.all([
     stats(),
     studentLoad,
     timetableEnabled(),
@@ -135,8 +134,6 @@ export default async function Home() {
     countStudyMaterials(),
     // A count is not worth failing the landing page over.
     studentLoad.then((st) => (st ? myGroups(st.rollNo).then((g) => g.length) : 0)).catch(() => 0),
-    studentLoad.then((st) => (st ? unseenAnnouncement(st.rollNo) : null)).catch(() => null),
-    activePromotions(),
   ]);
   const first = student?.name.split(' ')[0];
 
@@ -150,11 +147,11 @@ export default async function Home() {
       wide: true,
     },
     {
-      key: 'homework',
-      href: '/homework',
-      title: 'Homework',
-      body: 'What’s due and when, with a reminder on your phone the evening before.',
-      stat: plural(s.homework, 'open', 'open'),
+      key: 'alerts',
+      href: '/alerts',
+      title: 'Alerts',
+      body: 'Homework, placement talks, notices and events in one place, with a reminder on your phone.',
+      stat: s.homework ? plural(s.homework, 'task open', 'tasks open') : null,
     },
     ...(h.enabled
       ? [
@@ -208,7 +205,9 @@ export default async function Home() {
       <main id="main">
         <section className={styles.hero} aria-labelledby="hero-title" data-story="hero">
           <div className="container">
-            {notice && <AnnouncementBanner id={notice.id} title={notice.title} body={notice.body} more={notice.more} />}
+            <Suspense fallback={null}>
+              <AlertsCard rollNo={student?.rollNo ?? null} />
+            </Suspense>
             <p className={`eyebrow ${styles.kicker}`}>{student ? `Welcome back, ${first}.` : 'PGDM 2026–28, Section E'}</p>
             <h1 id="hero-title" className={styles.headline}>
               Outside the building. Above the rest.
@@ -233,8 +232,8 @@ export default async function Home() {
                   See today’s timetable <Chevron />
                 </Link>
               ) : (
-                <Link href="/homework" className="arrow-link">
-                  See what’s due <Chevron />
+                <Link href="/alerts" className="arrow-link">
+                  See your alerts <Chevron />
                 </Link>
               )}
             </div>
@@ -280,12 +279,11 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* With the timetable off, this band only carries a student's own homework. */}
-        {(timetable || student) && (
+        {timetable && (
           <section className={styles.today} aria-labelledby="today-title">
             <Reveal className="container">
-              <Suspense fallback={<TodaySkeleton timetable={timetable} />}>
-                <TodayInE timetable={timetable} student={student ? { rollNo: student.rollNo, name: student.name } : null} />
+              <Suspense fallback={<TodaySkeleton />}>
+                <TodayInE student={student ? { rollNo: student.rollNo, name: student.name } : null} />
               </Suspense>
             </Reveal>
           </section>
@@ -298,15 +296,6 @@ export default async function Home() {
             </Suspense>
           </Reveal>
         </section>
-
-        {/* Event posters sit here and on /posters, never in a pop-up over the page. */}
-        {posters.length > 0 && (
-          <section className={styles.posters} aria-label="Event posters">
-            <Reveal className="container">
-              <PosterStrip posters={posters} />
-            </Reveal>
-          </section>
-        )}
 
         {/* The tools as a scroll story: a sticky counter, a line that fills, cards that slide and blur in.
             Browsers without scroll-driven animations get the same cards as a plain list. */}
@@ -419,6 +408,7 @@ export default async function Home() {
           </Reveal>
         </section>
         <ScrollStory storyOnClass={styles.storyOn} />
+        {student && <ReminderPrompt rollNo={student.rollNo} configured={pushConfigured()} />}
       </main>
       <SiteFooter />
     </>

@@ -151,7 +151,7 @@ describe('messages', () => {
     expect(reminderPayload([item, { ...item, subjectCode: 'SM', title: 'Case prep' }], '2026-10-13')).toMatchObject({
       title: 'Due tomorrow · 2 tasks',
       body: 'CF: Read chapter 4 and solve Q1–5 · SM: Case prep',
-      url: '/homework',
+      url: '/alerts',
     });
     expect(newHomeworkPayload([item], today).title).toBe('New homework · CF');
   });
@@ -159,6 +159,6 @@ describe('messages', () => {
     const text = whatsappText([item], '2026-10-13', today, 'https://example.app/');
     expect(text).toContain('Homework due tomorrow (Tue, 13 Oct)');
     expect(text).toContain('• *CF* Read chapter 4 and solve Q1–5 — class at 9:00 am');
-    expect(text).toContain('https://example.app/homework');
+    expect(text).toContain('https://example.app/alerts');
   });
 });

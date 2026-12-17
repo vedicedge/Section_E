@@ -83,7 +83,7 @@ describe('announcement wording', () => {
   const a = { title: 'No class Friday', body: 'CF moves to Saturday 10 am.', link: 'https://example.com/x' };
 
   it('builds the WhatsApp message and link', () => {
-    expect(whatsappMessage(a, 'https://site.example/')).toBe('*No class Friday*\n\nCF moves to Saturday 10 am.\n\nhttps://example.com/x\n\nSection E · https://site.example/announcements');
+    expect(whatsappMessage(a, 'https://site.example/')).toBe('*No class Friday*\n\nCF moves to Saturday 10 am.\n\nhttps://example.com/x\n\nSection E · https://site.example/alerts');
     expect(whatsappUrl(a, 'https://site.example')).toMatch(/^https:\/\/wa\.me\/\?text=\*No%20class%20Friday\*%0A/);
   });
 

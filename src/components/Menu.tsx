@@ -12,12 +12,12 @@ interface Props {
   student: { rollNo: string; name: string } | null;
   /** The page links shown in the bar on wider screens. */
   links: NavLink[];
-  /** The signed-in student's unticked homework due tomorrow. */
-  dueTomorrow: number;
+  /** The signed-in student's homework due by tomorrow plus unread notices. */
+  alerts: number;
 }
 
 /** Phones: a two-line burger that turns into a cross and drops the page list under the bar. */
-export function MenuButton({ student, links, dueTomorrow }: Props) {
+export function MenuButton({ student, links, alerts }: Props) {
   const [open, setOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const pathname = usePathname();
@@ -25,7 +25,7 @@ export function MenuButton({ student, links, dueTomorrow }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const all = [{ href: '/', label: 'Home' }, ...links];
-  const openLabel = dueTomorrow > 0 ? `Open menu, ${dueTomorrow} homework ${dueTomorrow === 1 ? 'item' : 'items'} due tomorrow` : 'Open menu';
+  const openLabel = alerts > 0 ? `Open menu, ${alerts} ${alerts === 1 ? 'alert' : 'alerts'} due or new` : 'Open menu';
 
   // Close on navigation.
   useEffect(() => setOpen(false), [pathname]);
@@ -87,9 +87,9 @@ export function MenuButton({ student, links, dueTomorrow }: Props) {
           <span />
           <span />
         </span>
-        {dueTomorrow > 0 && !open && (
+        {alerts > 0 && !open && (
           <span className={`${styles.flag} tabular`} aria-hidden>
-            {dueTomorrow > 9 ? '9+' : dueTomorrow}
+            {alerts > 9 ? '9+' : alerts}
           </span>
         )}
       </button>
@@ -108,7 +108,7 @@ export function MenuButton({ student, links, dueTomorrow }: Props) {
                     onClick={() => setOpen(false)}
                   >
                     {link.label}
-                    {link.href === '/homework' && dueTomorrow > 0 && <span className={styles.due}>{dueTomorrow} due tomorrow</span>}
+                    {link.href === '/alerts' && alerts > 0 && <span className={styles.due}>{alerts} due or new</span>}
                   </Link>
                 </li>
               );

@@ -86,7 +86,7 @@ export async function sendPlacementReminders(now: Date): Promise<number> {
         await sendPush(rolls, {
           title: kind === 'eve' ? `Tomorrow: ${r.title}` : `Starting soon: ${r.title}`,
           body: `${r.title} is ${when}${r.venue ? ` · ${r.venue}` : ''}.`,
-          url: '/',
+          url: '/alerts',
           tag: `placement-${r.id}-${kind}`,
         });
       } catch (err) {

@@ -4,12 +4,19 @@
 .head :global(.page-title) {
   margin-top: 14px;
 }
-.head :global(.page-title) em {
-  color: var(--accent);
+.lede {
+  margin: 12px 0 24px;
+  max-width: 52ch;
+  font-size: clamp(17px, 2vw, 21px);
+  color: var(--ink-2);
 }
-
-.reminder {
-  margin-bottom: clamp(32px, 5vw, 56px);
+.nothing {
+  padding-top: 18px;
+  font-size: 17px;
+  color: var(--muted);
+}
+.notices {
+  margin-top: 18px;
 }
 
 .sections {
@@ -17,7 +24,7 @@
   gap: clamp(40px, 6vw, 72px);
 }
 
-/* ------------------------------------------------ due tomorrow (headline) */
+/* ------------------------------------------------------------- tomorrow */
 
 /* The panel re-points the colour tokens, so every child — ticks, links, focus rings — reads on red. */
 .tomorrow {
@@ -31,6 +38,7 @@
   color: var(--ink-on-red);
   border-radius: var(--radius-lg);
   padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 36px) clamp(6px, 1.2vw, 14px);
+  margin: 18px 0;
 }
 .tomorrow ::selection {
   background: var(--ink-on-red);
@@ -54,46 +62,9 @@
 .tomorrowTitle {
   font-family: var(--serif);
   font-weight: 650;
-  font-size: clamp(44px, 6.4vw, 92px);
+  font-size: clamp(34px, 4.6vw, 56px);
   line-height: 0.95;
   letter-spacing: -0.035em;
-}
-.tomorrowTitle em {
-  font-style: normal;
-}
-.tomorrowNote {
-  font-family: var(--serif);
-  font-weight: 500;
-  font-style: normal;
-  font-size: 20px;
-}
-
-/* Nothing due tomorrow: same slot, quieter. */
-.quiet {
-  display: grid;
-  gap: 8px;
-  padding: clamp(20px, 3vw, 32px) clamp(16px, 3vw, 32px);
-  background: var(--card);
-  border: 0;
-  border-radius: var(--radius-lg);
-}
-.quiet .tomorrowLabel {
-  color: var(--muted);
-}
-.quietTitle {
-  font-family: var(--serif);
-  font-weight: 650;
-  font-size: clamp(34px, 4.4vw, 60px);
-  line-height: 1;
-  letter-spacing: -0.03em;
-}
-.quietTitle em {
-  font-style: normal;
-  color: var(--accent);
-}
-.quietText {
-  color: var(--muted);
-  font-size: 15px;
 }
 
 /* ------------------------------------------------------------- sections */
@@ -107,20 +78,7 @@
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line-strong);
 }
-.groupTitle em {
-  font-style: normal;
-  color: var(--accent);
-}
-.groupNote {
-  margin-top: 12px;
-  max-width: 60ch;
-  font-size: 13.5px;
-  color: var(--muted);
-}
 
-.dateGroup + .dateGroup {
-  border-top: 1px solid var(--line);
-}
 .dateHead {
   display: flex;
   flex-wrap: wrap;
@@ -128,16 +86,16 @@
   gap: 4px 12px;
   padding-top: 22px;
   font-family: var(--sans);
-  font-size: 13px;
-
-  letter-spacing: 0;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--ink);
 }
 .dateRel {
   color: var(--muted);
   font-weight: 500;
-  letter-spacing: 0.08em;
+}
+.urgent .dateHead {
+  color: var(--accent);
 }
 
 /* ---------------------------------------------------------------- items */
@@ -192,7 +150,6 @@
 .subjectTitle {
   color: var(--muted);
   font-weight: 550;
-  letter-spacing: 0.08em;
 }
 .title {
   font-family: var(--serif);
@@ -372,9 +329,6 @@
 
 /* ------------------------------------------------------------------ past */
 
-.past {
-  margin-top: clamp(40px, 6vw, 72px);
-}
 .past > summary {
   display: flex;
   flex-wrap: wrap;
@@ -428,51 +382,17 @@
   transform: rotate(45deg);
 }
 
-/* ----------------------------------------------- empty state and teaser */
-
-.empty {
+/* A placement talk: same row as homework, with a briefcase where the tick would be. */
+.talkMark {
+  grid-area: tick;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: clamp(24px, 5vw, 64px);
-  align-items: center;
-  padding: clamp(32px, 5vw, 64px) 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.emptyArt {
-  width: clamp(90px, 12vw, 150px);
-  color: var(--ink);
-}
-.emptyTitle {
-  font-family: var(--serif);
-  font-weight: 650;
-  font-size: clamp(38px, 5vw, 76px);
-  line-height: 0.98;
-  letter-spacing: -0.035em;
-  max-width: 16ch;
-}
-.emptyTitle em {
-  font-style: normal;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  justify-self: center;
   color: var(--accent);
 }
-.emptyText {
-  margin-top: 16px;
-  max-width: 52ch;
-  color: var(--muted);
-  font-size: 16px;
-}
-.emptyText + .emptyText {
-  margin-top: 8px;
-}
-.teaserActions {
-  margin-top: 28px;
-}
-
-@media (max-width: 640px) {
-  .empty {
-    grid-template-columns: 1fr;
-  }
-  .emptyArt {
-    width: 84px;
-  }
+.talkMark svg {
+  width: 24px;
+  height: 24px;
 }

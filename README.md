@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **My Seating Plan** | Your seat for every subject. You see only your own seat, on an anonymous room map. |
-| **Homework** | What's due and when — due the next class of that subject or on a set date — with a phone reminder the evening before. |
+| **Alerts** | Everything that needs you in one place: homework and when it's due, your own placement talks, notices and events, with reminders on your phone. |
 | **Attendance** | Your own private leave count per subject — the classes you can still miss at 80%, drawn as hearts you strike off. |
 | **Live Timetable** | The official timetable, synced from the college's workbook even when it is restricted to certain email IDs. Section E's classes are pulled out, and each class shows *your* seat. The admin can switch it off. |
 | **OLT Mock Tests** | Timed MCQ practice tests that the admin creates, schedules and publishes from a dashboard. |
@@ -51,7 +51,8 @@ Without the PIN, anyone could type a classmate's roll number and see their seat 
 
   Post one row, or all filled rows at once. Optionally notify everyone immediately.
 - **Deadlines from faculty email (optional):** a small Google Apps Script in the admin's college mailbox sends new emails from faculty to the section's mailing list to `/api/homework/inbox` every 30 minutes. Set it up from *Suggested from faculty email* on `/admin/homework`: the setup script has its key built in, and only the key's hash is stored. The site picks out sentences that mention a deadline or submission ("Deadline: 11th December'2026", "submit before the next class") and lists each one as a suggestion, with the subject guessed from who teaches it on the timetable. The admin checks it against the email, edits it if needed, then chooses *Add to homework* or *Dismiss*. **Nothing reaches students until the admin adds it.** Only the deadline sentences are stored, never the whole email, and emails without a deadline are dropped.
-- **Students:** `/homework` groups work into *Due tomorrow*, *Due today*, *Coming up*, *Date to be confirmed* and *Past*. Each item can be ticked off. Ticks are private and also stop reminders for that item. The landing page shows what's due tomorrow, and the menu shows a count.
+- **Students:** *Needs you* on `/alerts` lists homework and their own placement talks by day, nearest first. Homework can be ticked off. Ticks are private and also stop reminders for that item. The landing page's Alerts card shows what's due by tomorrow, and the menu shows a count. `/homework`, `/announcements` and `/posters` still work and open Alerts.
+- **Turning notifications on:** signed-in students see a pop-up on the home page and Alerts, at most three times per device, a week apart. The switch itself is on Alerts.
 - **Reminders:** students can turn on notifications on their phone (Web Push). It works on Android, desktop browsers, and on iPhone once Section E is added to the Home Screen; the page explains how. Every evening around 7 pm IST, each student gets one notification listing what's due tomorrow that they haven't ticked off. The admin can also send it on demand, and can copy a ready-made list for the class WhatsApp group.
 - Homework is visible only to registered Section E students.
 
@@ -127,7 +128,7 @@ Without the PIN, anyone could type a classmate's roll number and see their seat 
 src/
   app/
     page.tsx                 landing (hero, manifesto, "Today in E")
-    (main)/seat|homework|attendance|timetable|tests|register
+    (main)/seat|alerts|attendance|timetable|tests|register
     (focus)/tests/attempt    distraction-free test runner
     admin/                   login + protected dashboard
     api/                     route handlers (auth, tests, timetable, admin/*)
