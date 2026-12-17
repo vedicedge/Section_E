@@ -101,9 +101,19 @@ describe('service worker offline mode', () => {
   it('shows a small offline page for a page never opened', async () => {
     const sw = setup(sameOrigin);
     online = false;
-    const res = await sw.dispatch('/homework');
+    const res = await sw.dispatch('/alerts');
     expect(res!.status).toBe(503);
     expect(await res!.text()).toContain('You’re offline');
+  });
+
+  it('sends the pages Alerts replaced on to Alerts, with or without a connection', async () => {
+    const sw = setup(sameOrigin);
+    online = false;
+    for (const old of ['/homework', '/announcements?from=push', '/posters']) {
+      const res = await sw.dispatch(old);
+      expect(res!.status).toBe(302);
+      expect(res!.headers.get('Location')).toBe(`${ORIGIN}/alerts`);
+    }
   });
 
   it('never handles admin, API, sign-in or test-attempt pages', async () => {

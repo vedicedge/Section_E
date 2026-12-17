@@ -88,7 +88,7 @@ export function comingUp(
   }
   for (const h of input.homework) {
     if (h.done || !within(h.due.date)) continue;
-    items.push({ key: `hw-${h.id}`, date: h.due.date, time: h.due.time, kind: 'homework', label: 'Homework due', title: h.title, subject: h.subjectCode, href: '/homework' });
+    items.push({ key: `hw-${h.id}`, date: h.due.date, time: h.due.time, kind: 'homework', label: 'Homework due', title: h.title, subject: h.subjectCode, href: '/alerts' });
   }
   for (const q of input.quizzes) {
     if (q.phase === 'upcoming' && q.opensAt && within(dayOf(q.opensAt))) {
@@ -101,7 +101,7 @@ export function comingUp(
 
   for (const p of placements) {
     if (!within(p.date)) continue;
-    items.push({ key: `ppt-${p.id}`, date: p.date, time: p.time, kind: 'placement', label: 'PPT', title: p.title, subject: p.venue, href: null });
+    items.push({ key: `ppt-${p.id}`, date: p.date, time: p.time, kind: 'placement', label: 'PPT', title: p.title, subject: p.venue, href: '/alerts' });
   }
 
   const ORDER = ['exam', 'quiz', 'presentation', 'placement', 'test', 'homework', 'event'];

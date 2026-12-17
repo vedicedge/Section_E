@@ -12,6 +12,14 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Native / WASM packages are loaded from node_modules at runtime instead of being bundled.
   serverExternalPackages: ['@electric-sql/pglite', 'pg', 'exceljs'],
+  // Alerts replaced these pages (January 2027). Temporary, so phones never remember it for good.
+  async redirects() {
+    return [
+      ...['/homework', '/announcements', '/posters'].map((source) => ({ source, destination: '/alerts', permanent: false })),
+      // The Fun corner was removed at the same time.
+      { source: '/fun/:path*', destination: '/', permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

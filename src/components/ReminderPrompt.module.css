@@ -1,0 +1,52 @@
+/* "Turn on notifications": a sheet from the bottom that leaves the page usable behind it. */
+
+.sheet {
+  position: fixed;
+  z-index: 30; /* under the header and its menu */
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-lift);
+  animation: rise 0.35s var(--ease);
+}
+.title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.body {
+  margin-top: 6px;
+  font-size: 16px;
+  color: var(--ink-2);
+}
+.error {
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+@keyframes rise {
+  from {
+    translate: -50% calc(100% + 24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}

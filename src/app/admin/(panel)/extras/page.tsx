@@ -20,7 +20,7 @@ export default async function AdminExtras() {
         <div>
           <h1 className={styles.title}>Posters &amp; links</h1>
           <p className={styles.lede}>
-            Event posters show between their dates in the Events row on the home page and on the Posters page (no pop-ups). Mock tests made in Claude
+            Event posters show between their dates under Events on the Alerts page, and in the Alerts card on the home page. Mock tests made in Claude
             appear on the OLT Mock Tests page. Notes and videos appear on the Study material page.
           </p>
         </div>

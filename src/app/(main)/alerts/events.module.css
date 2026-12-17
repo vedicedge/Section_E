@@ -1,0 +1,45 @@
+/* Event posters on the Alerts page. */
+
+.until {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.grid {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: clamp(20px, 4vw, 32px);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.poster {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  scroll-margin-top: 96px;
+}
+.full {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+  background: var(--mist);
+}
+.posterTitle {
+  font-size: clamp(20px, 2.4vw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.posterMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}

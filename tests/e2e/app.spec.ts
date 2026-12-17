@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { deflateSync } from 'node:zlib';
 
 const FIXTURES = join(import.meta.dirname, '.fixtures');
 
@@ -18,35 +17,6 @@ async function signIn(page: Page, roll: string, pin: string) {
   await page.getByLabel('Your 4-digit PIN').fill(pin);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/seat/);
-}
-
-/** A real, solid-colour PNG of any size (with alpha), built without any image library. */
-function makePng(w: number, h: number): Buffer {
-  const crcTable = Array.from({ length: 256 }, (_, n) => {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    return c >>> 0;
-  });
-  const crc = (buf: Buffer) => {
-    let c = 0xffffffff;
-    for (const b of buf) c = crcTable[(c ^ b) & 255]! ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  };
-  const chunk = (type: string, data: Buffer) => {
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length);
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const sum = Buffer.alloc(4);
-    sum.writeUInt32BE(crc(body));
-    return Buffer.concat([len, body, sum]);
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0);
-  ihdr.writeUInt32BE(h, 4);
-  ihdr.set([8, 6, 0, 0, 0], 8);
-  const row = Buffer.concat([Buffer.from([0]), Buffer.from(new Array(w).fill([240, 54, 15, 255]).flat())]);
-  const raw = Buffer.concat(new Array(h).fill(row));
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
 let recoveryCode = '';
@@ -83,7 +53,7 @@ test.describe.serial('Section E', () => {
     await expect(nav.getByRole('link', { name: /My seat/ })).toHaveAttribute('href', '/seat');
     await expect(nav.getByRole('link', { name: /Live timetable/ })).toHaveAttribute('href', '/timetable');
     await expect(nav.getByRole('link', { name: /mock tests/i })).toHaveAttribute('href', '/tests');
-    await expect(nav.getByRole('link', { name: /Homework/ })).toHaveAttribute('href', '/homework');
+    await expect(nav.getByRole('link', { name: /Alerts/ })).toHaveAttribute('href', '/alerts');
     await expect(nav.getByRole('link', { name: /Attendance/ })).toHaveAttribute('href', '/attendance');
   });
 
@@ -343,16 +313,23 @@ test.describe.serial('Section E', () => {
 
     // Not registered → no homework content.
     const anon = await browser.newPage();
-    await anon.goto('/homework');
-    await expect(anon.getByRole('link', { name: /Register/ }).first()).toBeVisible();
+    await anon.goto('/homework'); // the old address opens Alerts
+    await expect(anon).toHaveURL(/\/alerts$/);
+    await expect(anon.getByRole('link', { name: 'Register to see them' })).toBeVisible();
     expect(await anon.content()).not.toContain('Read case 4');
+    await anon.goto('/fun/section'); // removed: old links open the home page
+    await expect(anon).toHaveURL(/:\d+\/$/);
     await anon.close();
 
     await signIn(page, '26PGDM902', '2468');
-    await page.goto('/homework');
-    const tomorrow = page.getByRole('region', { name: /Due tomorrow/ });
+    // The home page's card shows what's due tomorrow, and the menu counts it.
+    await page.goto('/');
+    await expect(page.getByTestId('alerts-card')).toContainText('SM: Read case 4 and answer Q1–3');
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Alerts ?, 1 due or new/ })).toBeVisible();
+    await page.goto('/alerts');
+    const tomorrow = page.getByRole('region', { name: 'Tomorrow' });
     await expect(tomorrow).toContainText('Read case 4 and answer Q1–3');
-    await expect(page.getByRole('region', { name: /Coming up/ })).toContainText('Solve the WACC problem set');
+    await expect(page.getByRole('region', { name: /in 3 days/ })).toContainText('Solve the WACC problem set');
     const tick = tomorrow.getByRole('checkbox').first();
     // Wait for the server to confirm the tick (the route may compile on first use in dev).
     const saved = page.waitForResponse((r) => r.url().includes('/api/homework/') && r.url().endsWith('/done') && r.request().method() === 'POST');
@@ -360,11 +337,43 @@ test.describe.serial('Section E', () => {
     await expect(tick).toBeChecked();
     expect((await saved).ok()).toBe(true);
     await page.reload();
-    await expect(page.getByRole('region', { name: /Due tomorrow/ }).getByRole('checkbox').first()).toBeChecked();
+    await expect(page.getByRole('region', { name: 'Tomorrow' }).getByRole('checkbox').first()).toBeChecked();
 
-    // Landing shows what's due tomorrow for the signed-in student.
+    // Ticked off: gone from the home page's card.
     await page.goto('/');
-    await expect(page.getByText('Read case 4 and answer Q1–3')).toBeVisible();
+    await expect(page.getByTestId('coming-up')).toBeVisible();
+    await expect(page.getByTestId('alerts-card')).toHaveCount(0);
+  });
+
+  test('the notifications pop-up: after a moment, students only, and not again for a week', async ({ page, browser }) => {
+    const visitor = await browser.newPage();
+    await visitor.goto('/');
+    await signIn(page, '26PGDM902', '2468');
+    await page.goto('/');
+    const sheet = page.getByTestId('reminder-prompt');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Turn on notifications' })).toBeVisible();
+    await expect(visitor.getByTestId('reminder-prompt')).toHaveCount(0);
+    await visitor.close();
+    await sheet.getByRole('button', { name: 'Not now' }).click();
+    await expect(sheet).toHaveCount(0);
+    await page.goto('/alerts');
+    await expect(page.getByRole('button', { name: 'Turn on notifications' })).toBeVisible(); // the switch
+    await page.waitForTimeout(5000);
+    await expect(sheet).toHaveCount(0);
+
+    // A week later it may ask again, but never a fourth time.
+    const remember = (shown: number) =>
+      page.evaluate((n) => localStorage.setItem('se.reminders.prompt', JSON.stringify({ shown: n, at: Date.now() - 8 * 86_400_000 })), shown);
+    await remember(2);
+    await page.reload();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await remember(3);
+    await page.reload();
+    await page.waitForTimeout(5000);
+    await expect(sheet).toHaveCount(0);
   });
 
   test('reminder endpoints are protected and work', async ({ page, request }) => {
@@ -434,7 +443,7 @@ test.describe.serial('Section E', () => {
     await expect(page.getByRole('navigation', { name: 'Features' }).getByRole('link', { name: /Live timetable/i })).toHaveCount(0);
     // The bar at the top lists the pages; a switched-off one is left out.
     const bar = page.getByRole('navigation', { name: 'Main' });
-    await expect(bar.getByRole('link', { name: /Homework/ })).toBeVisible();
+    await expect(bar.getByRole('link', { name: /Alerts/ })).toBeVisible();
     await expect(bar.getByRole('link', { name: /Timetable/ })).toHaveCount(0);
     expect((await page.request.put('/api/admin/timetable', { data: { enabled: true } })).status()).toBe(200);
   });
@@ -545,7 +554,7 @@ test.describe.serial('Section E', () => {
     await expect(page.getByRole('navigation', { name: 'Features' }).getByRole('link', { name: /Attendance/ })).toHaveCount(0);
     // The bar at the top lists the pages; a switched-off one is left out.
     const bar = page.getByRole('navigation', { name: 'Main' });
-    await expect(bar.getByRole('link', { name: /Homework/ })).toBeVisible();
+    await expect(bar.getByRole('link', { name: /Alerts/ })).toBeVisible();
     await expect(bar.getByRole('link', { name: /Attendance/ })).toHaveCount(0);
     const on = await page.request.put('/api/admin/attendance', { data: settings(true, 14, updatedAt) });
     expect(on.status()).toBe(200);
@@ -577,7 +586,7 @@ test.describe.serial('Section E', () => {
   });
 
   // One admin sign-in covers all of /admin/extras (sign-ins are rate-limited).
-  test('study material is listed for registered students; posters show on the home page and /posters; Claude mock tests are listed', async ({ page, browser }) => {
+  test('study material is listed for registered students; posters show on the home page and Alerts; Claude mock tests are listed', async ({ page, browser }) => {
     await adminLogin(page);
     await page.goto('/admin/extras');
     const refused = await page.request.post('/api/admin/study-materials', { data: { title: 'Bad', url: 'http://example.com/x' } });
@@ -633,14 +642,12 @@ test.describe.serial('Section E', () => {
 
     const visitor = await browser.newPage();
     await visitor.goto('/tests');
-    // Posters never pop up over a page: they live in the home page's Events row and on /posters.
+    // Posters never pop up over a page: they are in the home page's Alerts card and on Alerts.
     await expect(visitor.getByRole('dialog')).toHaveCount(0);
     await expect(visitor.getByRole('link', { name: 'E2E Mock' })).toHaveAttribute('href', 'https://claude.ai/public/artifacts/e2e-mock');
     await visitor.goto('/');
-    const strip = visitor.getByTestId('poster-strip');
-    await expect(strip.getByRole('img', { name: 'E2E Fest' })).toBeVisible();
-    await strip.getByRole('link', { name: /E2E Fest/ }).click();
-    await expect(visitor).toHaveURL(/\/posters#poster-/);
+    await visitor.getByTestId('alerts-card').getByRole('link', { name: /E2E Fest/ }).click();
+    await expect(visitor).toHaveURL(/\/alerts#poster-/);
     await expect(visitor.getByTestId('posters').getByRole('img', { name: 'E2E Fest' })).toBeVisible();
     await expect(visitor.getByRole('dialog')).toHaveCount(0);
     await visitor.close();
@@ -761,8 +768,8 @@ ${istDay(5)}, MM II, End-term exam`);
     expect(toEcho.status()).toBe(307);
     expect(toEcho.headers()['location']).toMatch(/^https:\/\/claude\.ai\/artifact\/AthRNRtiNRX7GWFgDCzfsQ$/);
     await student.goto('/');
-    const banner = student.getByTestId('announcement-banner');
-    await expect(banner).toContainText('E2E: no class on Friday');
+    const card = student.getByTestId('alerts-card');
+    await expect(card).toContainText('E2E: no class on Friday');
     const countdown = student.getByTestId('exam-countdown');
     await expect(countdown).toContainText('3');
     await expect(countdown).toContainText('days to the first exam');
@@ -772,13 +779,19 @@ ${istDay(5)}, MM II, End-term exam`);
     await expect(up).toContainText('Tomorrow');
     await expect(up).toContainText('End-term exam');
 
-    await banner.getByRole('button', { name: 'Got it' }).click();
-    await expect(banner).toHaveCount(0);
+    // Opening Alerts (here from an old link) counts the notice as seen.
+    await student.goto('/announcements');
+    await expect(student).toHaveURL(/\/alerts$/);
+    const notice = student.getByTestId('announcement');
+    await expect(notice).toContainText('CF moves to Saturday, 10 am.');
+    await expect(notice).toContainText('New');
     await expect.poll(async () => (await admin.reload(), await admin.goto('/admin/announcements'), admin.getByTestId('seen-count').first().textContent())).toContain('seen by 1/');
     await student.reload();
-    await expect(student.getByTestId('announcement-banner')).toHaveCount(0);
-    await student.goto('/announcements');
-    await expect(student.getByTestId('announcement')).toContainText('CF moves to Saturday, 10 am.');
+    await expect(notice).toContainText('CF moves to Saturday, 10 am.');
+    await expect(notice).not.toContainText('New');
+    await student.goto('/');
+    await expect(student.getByTestId('coming-up')).toBeVisible();
+    await expect(student.getByText('E2E: no class on Friday')).toHaveCount(0);
 
     // Mistakes notebook: the wrong answers from the two mock tests taken earlier.
     await student.goto('/tests');
@@ -1018,11 +1031,12 @@ ${istDay(5)}, MM II, End-term exam`);
     await checkIn([await mail(`ppt-e2e-notice2-${stamp}`, ['26PGDM901', '26PGDM902'])]);
     await approvePending();
     await student.goto('/');
-    const notice = student.getByTestId('ppt-notice');
-    await expect(notice).toContainText(`You're on the attendee list for ${title} · `);
-    await expect(notice).toContainText('Auditorium');
+    await expect(student.getByTestId('alerts-card')).toContainText(title);
+    await expect(student.getByTestId('alerts-card')).toContainText('Auditorium');
     await expect(student.getByTestId('coming-up')).toContainText(title);
     await expect(student.getByTestId('coming-up')).toContainText('PPT');
+    await student.goto('/alerts');
+    await expect(student.getByRole('region', { name: 'Tomorrow' }).getByTestId('talk')).toContainText(title);
 
     const ics = await (await request.get(url)).text();
     expect(ics).toContain(`SUMMARY:${title}`);
@@ -1049,7 +1063,8 @@ ${istDay(5)}, MM II, End-term exam`);
     const visitor = await browser.newPage();
     await visitor.goto('/');
     await expect(visitor.getByText(title)).toHaveCount(0);
-    await expect(visitor.getByTestId('ppt-notice')).toHaveCount(0);
+    await visitor.goto('/alerts');
+    await expect(visitor.getByText(title)).toHaveCount(0);
     await visitor.close();
     await student.close();
     await admin.close();
@@ -1300,92 +1315,5 @@ ${istDay(5)}, MM II, End-term exam`);
     await admin.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(visibility).toContainText('Hidden from students until');
     await Promise.all([visitor.close(), student.close(), admin.close()]);
-  });
-
-  test('fun corner: students post memes and stickers, the admin approves, the section reacts', async ({ browser }) => {
-    const stamp = Date.now().toString(36);
-    const caption = `meme-${stamp}`;
-    const student = await browser.newPage();
-    await signIn(student, '26PGDM902', '2468');
-
-    // 1. Post a meme: it waits for approval and only its poster sees it.
-    await student.goto('/fun');
-    await student.getByRole('button', { name: '+ Post' }).click();
-    await student.getByLabel('Image').setInputFiles({ name: 'meme.png', mimeType: 'image/png', buffer: makePng(600, 400) });
-    await student.getByLabel('Caption (optional)').fill(caption);
-    await student.getByRole('button', { name: 'Send for approval' }).click();
-    await expect(student.getByText('Sent to the admin for approval')).toBeVisible();
-    await expect(student.getByTestId('fun-mine-item').filter({ hasText: caption })).toContainText('Waiting for approval');
-    await expect(student.getByTestId('lane-section')).not.toContainText(caption);
-
-    const admin = await browser.newPage({ storageState: adminState });
-    await admin.goto('/admin/fun');
-    const queued = admin.getByTestId('fun-queue-item').filter({ hasText: caption });
-    await expect(queued).toContainText('Test Student 902');
-    const src = await queued.locator('img').getAttribute('src');
-    expect(src).toMatch(/^\/api\/fun\/[\w-]+\/image$/);
-
-    // 2. Another student can't see the waiting image, can't post a fake image, a wrong-size sticker or a 6th post in a day.
-    const otherContext = await browser.newContext();
-    const other = await otherContext.newPage();
-    await signIn(other, '26PGDM904', '1357');
-    expect((await other.request.get(src!)).status()).toBe(404);
-    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
-    const post = (lane: string, buffer: Buffer, name = 'x.png', mimeType = 'image/png') =>
-      other.request.post('/api/fun', { multipart: { lane, caption: `api-${stamp}`, file: { name, mimeType, buffer } } });
-    expect((await post('section', svg, 'x.webp', 'image/webp')).status()).toBe(422);
-    expect((await post('sticker', makePng(300, 300))).status()).toBe(422);
-    for (let i = 0; i < 5; i++) expect((await post('ooc', makePng(20 + i, 20))).status()).toBe(200);
-    const sixth = await post('ooc', makePng(30, 20));
-    expect(sixth.status()).toBe(429);
-
-    // 3. The admin approves it: it's on the wall with the poster's short name, never the roll number.
-    await queued.getByRole('button', { name: 'Approve' }).click();
-    await expect(admin.getByRole('status').filter({ hasText: 'on the wall now' })).toBeVisible();
-    await other.goto('/fun');
-    const card = other.getByTestId('lane-section').getByTestId('fun-post').filter({ hasText: caption });
-    await expect(card).toContainText('Test 9.');
-    expect(await other.content()).not.toContain('26PGDM902');
-    expect((await other.request.get(src!)).headers()['cache-control']).toContain('immutable');
-
-    // 4. Reactions toggle, once each per person.
-    await card.getByRole('button', { name: /Laughing/ }).click();
-    await expect(card.getByTestId('count-laugh')).toHaveText('1');
-    await card.getByRole('button', { name: /Laughing/ }).click();
-    await expect(card.getByTestId('count-laugh')).toHaveText('0');
-
-    // 5. A sticker: fitted to 512×512 in the browser, approved, then saved for WhatsApp.
-    await student.goto('/fun');
-    await student.getByRole('button', { name: '+ Post' }).click();
-    await student.getByRole('radio', { name: /Stickers/ }).check();
-    await student.getByLabel('Image').setInputFiles({ name: 's.png', mimeType: 'image/png', buffer: makePng(400, 300) });
-    await student.getByLabel('Caption (optional)').fill(`sticker-${stamp}`);
-    await student.getByRole('button', { name: 'Send for approval' }).click();
-    await expect(student.getByText('Sent to the admin for approval')).toBeVisible();
-    await admin.reload();
-    await admin.getByTestId('fun-queue-item').filter({ hasText: `sticker-${stamp}` }).getByRole('button', { name: 'Approve' }).click();
-    await expect(admin.getByRole('status').filter({ hasText: 'on the wall now' })).toBeVisible();
-    await student.goto('/fun');
-    const sticker = student.getByTestId('lane-sticker').getByTestId('fun-post').filter({ hasText: `sticker-${stamp}` });
-    await expect(sticker.getByRole('button', { name: 'Save for WhatsApp' })).toBeVisible();
-    const size = await sticker.locator('img').evaluate((img: HTMLImageElement) => (img.complete ? [img.naturalWidth, img.naturalHeight] : null));
-    expect(size).toEqual([512, 512]);
-
-    // 6. Declining deletes; taking down removes it from the wall; visitors are asked to register.
-    await admin.reload();
-    await admin.getByTestId('fun-queue-item').filter({ hasText: `api-${stamp}` }).first().getByRole('button', { name: 'Decline' }).click();
-    await expect(admin.getByText('Declined and deleted.')).toBeVisible();
-    const liveItem = admin.getByTestId('fun-live-item').filter({ hasText: caption });
-    await liveItem.getByRole('button', { name: 'Take down' }).click();
-    await liveItem.getByRole('button', { name: 'Yes, take it down' }).click();
-    await expect(admin.getByText('Taken down.')).toBeVisible();
-    await other.reload();
-    await expect(other.getByTestId('lane-section')).not.toContainText(caption);
-    const visitor = await browser.newPage();
-    await visitor.goto('/fun');
-    await expect(visitor.getByRole('link', { name: 'Register to see it' })).toBeVisible();
-    expect((await visitor.request.get('/fun/section')).status()).toBe(200);
-
-    await Promise.all([visitor.close(), otherContext.close(), student.close(), admin.close()]);
   });
 });

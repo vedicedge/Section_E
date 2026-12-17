@@ -53,7 +53,7 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { par
         {
           title: "You're on the attendee list",
           body: pptSummary({ title: view.title, date: view.date, time: view.time, venue: view.venue }),
-          url: '/',
+          url: '/alerts',
           tag: `placement-${view.id}`,
         },
       );

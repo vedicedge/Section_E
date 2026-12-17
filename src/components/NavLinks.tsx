@@ -6,7 +6,7 @@ import type { NavLink } from './nav';
 import styles from './SiteHeader.module.css';
 
 /** The desktop row of links in the bar; the current page is marked. */
-export function NavLinks({ links, dueTomorrow }: { links: NavLink[]; dueTomorrow: number }) {
+export function NavLinks({ links, alerts }: { links: NavLink[]; alerts: number }) {
   const pathname = usePathname();
   return (
     <div className={styles.links}>
@@ -15,9 +15,9 @@ export function NavLinks({ links, dueTomorrow }: { links: NavLink[]; dueTomorrow
         return (
           <Link key={l.href} href={l.href} className={`${styles.link} ${on ? styles.linkOn : ''}`} aria-current={on ? 'page' : undefined}>
             {l.label}
-            {l.href === '/homework' && dueTomorrow > 0 && (
-              <span className={`${styles.badge} tabular`} aria-label={`, ${dueTomorrow} due tomorrow`}>
-                {dueTomorrow > 9 ? '9+' : dueTomorrow}
+            {l.href === '/alerts' && alerts > 0 && (
+              <span className={`${styles.badge} tabular`} aria-label={`, ${alerts} due or new`}>
+                {alerts > 9 ? '9+' : alerts}
               </span>
             )}
           </Link>

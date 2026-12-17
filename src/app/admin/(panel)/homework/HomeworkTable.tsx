@@ -104,7 +104,7 @@ export function HomeworkTable({ items, roster, today, subjects, pushReady }: Pro
           {items.length === 0 ? (
             <>
               <strong>No homework yet.</strong>
-              Post the first task above — it appears on students’ Homework page straight away.
+              Post the first task above — it appears on students’ Alerts page straight away.
             </>
           ) : tab === 'upcoming' ? (
             <>

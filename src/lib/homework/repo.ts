@@ -271,14 +271,14 @@ export async function homeworkForAdmin() {
 /* --------------------------------------------------- cheap counters */
 
 /**
- * Items a student hasn't ticked off that are due on `date` (stored deadline snapshot — cheap enough
- * for the header on every page; the homework page itself resolves against the live timetable).
+ * Items a student hasn't ticked off that are due between two dates (stored deadline snapshot — cheap enough
+ * for the header on every page; the Alerts page itself resolves against the live timetable).
  */
-export async function pendingDueCount(rollNo: string, date: string): Promise<number> {
+export async function pendingDueCount(rollNo: string, from: string, to: string): Promise<number> {
   const row = await queryOne<{ n: number }>(
     `SELECT count(*)::int AS n FROM homework h
-     WHERE h.due_date = $2 AND NOT EXISTS (SELECT 1 FROM homework_done d WHERE d.homework_id = h.id AND d.roll_no = $1)`,
-    [rollNo, date],
+     WHERE h.due_date BETWEEN $2 AND $3 AND NOT EXISTS (SELECT 1 FROM homework_done d WHERE d.homework_id = h.id AND d.roll_no = $1)`,
+    [rollNo, from, to],
   );
   return Number(row?.n ?? 0);
 }
