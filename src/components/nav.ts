@@ -3,15 +3,14 @@ export interface NavLink {
   label: string;
 }
 
-/** The student pages, in menu order. Timetable, Attendance and Revision appear only while switched on. */
-export function navLinks(timetable: boolean, attendance: boolean, revision = false): NavLink[] {
+/** The student pages, in menu order. Timetable and Attendance appear only while switched on. */
+export function navLinks(timetable: boolean, attendance: boolean): NavLink[] {
   return [
     { href: '/seat', label: 'My seat' },
     ...(timetable ? [{ href: '/timetable', label: 'Timetable' }] : []),
     { href: '/alerts', label: 'Alerts' },
     ...(attendance ? [{ href: '/attendance', label: 'Attendance' }] : []),
     { href: '/tests', label: 'Mock tests' },
-    ...(revision ? [{ href: '/revision', label: 'Revision' }] : []),
     { href: '/study', label: 'Study material' },
     { href: '/groups', label: 'My groups' },
   ];
