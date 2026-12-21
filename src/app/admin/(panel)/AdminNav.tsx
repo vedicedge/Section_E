@@ -17,6 +17,7 @@ const LINKS = [
   { href: '/admin/placements', label: 'Placements' },
   { href: '/admin/dates', label: 'Dates & exams' },
   { href: '/admin/extras', label: 'Posters, links & study' },
+  { href: '/admin/break', label: 'Term break' },
 ];
 
 export function AdminNav() {

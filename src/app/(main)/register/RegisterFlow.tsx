@@ -230,7 +230,7 @@ export function RegisterFlow({ next }: { next: string }) {
       {step.kind === 'welcome' && (
         <div className={styles.form}>
           <p className={styles.who}>Welcome to E, {step.firstName}.</p>
-          <p className="hint">Taking you to your seat…</p>
+          <p className="hint">Taking you in…</p>
         </div>
       )}
 

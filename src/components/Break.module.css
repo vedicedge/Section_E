@@ -1,0 +1,46 @@
+.page {
+  min-height: 100svh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: calc(32px + env(safe-area-inset-top)) var(--gutter) calc(32px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+.art {
+  width: 92px;
+  margin-bottom: 14px;
+  color: var(--accent);
+}
+.title {
+  max-width: 16ch;
+  margin: 0;
+  font-size: clamp(34px, 8vw, 56px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.back {
+  margin: 0;
+  font-size: clamp(19px, 4.5vw, 24px);
+}
+.note {
+  max-width: 44ch;
+  margin: 6px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.strip {
+  margin: 0;
+  padding: calc(10px + env(safe-area-inset-top)) var(--gutter) 10px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-size: 14px;
+  text-align: center;
+}
+.strip a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}

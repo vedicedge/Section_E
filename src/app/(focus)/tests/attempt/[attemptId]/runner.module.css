@@ -14,7 +14,8 @@
   grid-auto-columns: auto;
   align-items: center;
   gap: 18px;
-  padding: 12px var(--gutter);
+  /* Opened from an iPhone's Home Screen, the page runs under the status bar; keep the bar below it. */
+  padding: calc(12px + env(safe-area-inset-top)) var(--gutter) 12px;
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
@@ -340,7 +341,7 @@
 @media (max-width: 900px) {
   .body {
     grid-template-columns: 1fr;
-    padding-bottom: 140px;
+    padding-bottom: calc(140px + env(safe-area-inset-bottom));
   }
   .nav {
     position: fixed;
@@ -349,6 +350,7 @@
     bottom: 0;
     top: auto;
     z-index: 20;
+    padding-bottom: env(safe-area-inset-bottom);
     background: var(--card);
     border-top: 1px solid var(--line-strong);
     box-shadow: 0 -20px 40px -30px rgb(0 0 0 / 0.4);

@@ -16,7 +16,7 @@ async function signIn(page: Page, roll: string, pin: string) {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Your 4-digit PIN').fill(pin);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/seat/);
+  await expect(page).toHaveURL('/');
 }
 
 let recoveryCode = '';
@@ -27,6 +27,8 @@ async function register(page: Page, roll: string, pin: string) {
   await page.getByLabel('College roll number').fill(roll);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText('Is this you?')).toBeVisible();
+  // The page moves the cursor here a moment after this step opens; wait, or typing can land in the wrong box.
+  await expect(page.getByLabel('Choose a 4-digit PIN')).toBeFocused();
   await page.getByLabel('Choose a 4-digit PIN').fill(pin);
   await page.getByLabel('Repeat the PIN').fill(pin);
   await page.getByRole('button', { name: /register/i }).click();
@@ -34,7 +36,7 @@ async function register(page: Page, roll: string, pin: string) {
   await expect(page.getByText('Your recovery code')).toBeVisible();
   recoveryCode = (await page.getByText(/^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/).textContent())!.trim();
   await page.getByRole('button', { name: /saved it, continue/ }).click();
-  await expect(page).toHaveURL(/\/seat/);
+  await expect(page).toHaveURL('/');
 }
 
 test.describe.serial('Section E', () => {
@@ -122,7 +124,7 @@ test.describe.serial('Section E', () => {
     const fresh = (await other.getByText(/^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/).textContent())!.trim();
     expect(fresh).not.toBe(recoveryCode);
     await other.getByRole('button', { name: /saved it, continue/ }).click();
-    await expect(other).toHaveURL(/\/seat/);
+    await expect(other).toHaveURL('/');
 
     // The registration device was signed out by the reset, and the old code is used up.
     await page.goto('/register');
@@ -154,7 +156,8 @@ test.describe.serial('Section E', () => {
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByLabel('Your 4-digit PIN').fill('2468');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/\/seat/);
+    await expect(page).toHaveURL('/');
+    await page.goto('/seat');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Your seats');
     // SM: 26PGDM902 is Row 2, seat 2 in the fixture.
     await page.getByRole('button', { name: /^Strategic Management: Row 2, seat 2/ }).click();
@@ -187,7 +190,7 @@ test.describe.serial('Section E', () => {
     await student.getByRole('button', { name: 'Continue' }).click();
     await student.getByLabel('Your 4-digit PIN').fill('2468');
     await student.getByRole('button', { name: 'Sign in' }).click();
-    await expect(student).toHaveURL(/\/seat/);
+    await expect(student).toHaveURL('/');
 
     await student.goto('/tests');
     await student.getByRole('link', { name: /OLT Mock 1/ }).click();
@@ -1201,5 +1204,69 @@ ${istDay(5)}, MM II, End-term exam`);
     expect(later).toHaveLength(1);
     expect(later[0]!.guests).toEqual(['p905@imi.edu']);
     await admin.close();
+  });
+
+  test('the term break: students see the break page, the admin still sees the site, and it reopens', async ({ browser }) => {
+    test.setTimeout(180_000);
+    const origin = { Origin: 'http://localhost:3200' };
+    const local = (minutes: number) => {
+      const d = new Date(Date.now() + minutes * 60_000 + 330 * 60_000); // India time
+      return d.toISOString().slice(0, 16);
+    };
+    const heading = 'Getting ready for the new term';
+    const student = await browser.newPage();
+    await signIn(student, '26PGDM902', '2468');
+    expect((await student.request.put('/api/admin/term-break', { data: { on: true, from: local(-5), until: local(60) }, headers: origin })).status()).toBe(401);
+    await student.goto('/break'); // the preview is for the admin only
+    await expect(student).toHaveURL('/');
+
+    // Reuse the saved admin sign-in: another one here would go over the sign-in limit.
+    const page = await browser.newPage({ storageState: adminState });
+    await page.goto('/admin/break');
+    await expect(page.getByText('Off. The site is open to students.')).toBeVisible();
+    await page.getByLabel('Closes').fill(local(60));
+    await page.getByLabel('Comes back').fill(local(-5));
+    await page.getByRole('checkbox', { name: /Close the site/ }).check();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'after the break starts' })).toBeVisible();
+    await page.getByLabel('Closes').fill(local(-5));
+    await page.getByLabel('Comes back').fill(local(60));
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(/^On now\. Students see the break page until/)).toBeVisible();
+
+    for (const path of ['/', '/seat', '/alerts', '/study', '/tests', '/register']) {
+      await student.goto(path);
+      await expect(student.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+      await expect(student.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+    }
+    const echo = await student.request.get('/echo', { maxRedirects: 0 });
+    expect(new URL(echo.headers()['location']!, 'http://localhost:3200').pathname).toBe('/');
+    const cron = await student.request.get('/api/cron/homework-reminders', { headers: { Authorization: 'Bearer e2e-cron-secret' } });
+    expect(await cron.json()).toEqual({ skipped: 'term_break' });
+
+    // The admin keeps the site, with a strip saying so.
+    await page.goto('/');
+    await expect(page.getByText(/^Only you can see this page/)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Outside the building');
+    await page.goto('/break');
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+
+    // Switching it off reopens the site, still signed in.
+    await page.goto('/admin/break');
+    await page.getByRole('checkbox', { name: /Close the site/ }).uncheck();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Off. The site is open to students.')).toBeVisible();
+    await student.goto('/seat');
+    await expect(student.getByRole('heading', { level: 1 })).toContainText('Your seats');
+
+    // A tab left open changes by itself when the break ends (seconds, through the saved setting).
+    const until = new Date(Math.ceil(Date.now() / 60_000) * 60_000);
+    if (until.getTime() - Date.now() < 15_000) until.setTime(until.getTime() + 60_000);
+    const untilLocal = new Date(until.getTime() + 330 * 60_000).toISOString().slice(0, 16);
+    expect((await page.request.put('/api/admin/term-break', { data: { on: true, from: local(-5), until: untilLocal }, headers: origin })).status()).toBe(200);
+    await student.reload();
+    await expect(student.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    await expect(student.getByRole('heading', { level: 1 })).toContainText('Your seats', { timeout: 85_000 });
+    await student.close();
   });
 });
