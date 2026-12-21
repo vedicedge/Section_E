@@ -2,6 +2,7 @@ import { safeEqual } from '@/lib/crypto';
 import { env } from '@/lib/env';
 import { fail, ok } from '@/lib/http';
 import { sendDueReminders } from '@/lib/notify';
+import { onBreak } from '@/lib/term-break-data';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -19,6 +20,7 @@ export async function GET(req: Request) {
     return fail(401, 'Missing or wrong cron secret.', 'unauthorized');
   }
   try {
+    if (await onBreak()) return ok({ skipped: 'term_break' });
     return ok(await sendDueReminders());
   } catch (err) {
     console.error('[section-e] homework reminder job failed', err);

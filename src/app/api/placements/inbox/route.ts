@@ -5,6 +5,7 @@ import { enforce } from '@/lib/rate-limit';
 import { verifyInboxKey } from '@/lib/homework/inbox';
 import { cancelTasks, ingestPlacementEmails, inviteTasks } from '@/lib/placements/repo';
 import { sendPlacementReminders } from '@/lib/placements/reminders';
+import { onBreak } from '@/lib/term-break-data';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -52,7 +53,7 @@ export const POST = route(async (req) => {
   const result = await ingestPlacementEmails(emails);
   const now = new Date();
   try {
-    await sendPlacementReminders(now);
+    if (!(await onBreak(now))) await sendPlacementReminders(now);
   } catch (err) {
     console.error('Placement reminders failed:', err);
   }

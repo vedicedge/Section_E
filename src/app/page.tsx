@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { Suspense, type CSSProperties } from 'react';
 import { SiteHeader, timetableEnabled } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
+import { BreakNotice } from '@/components/BreakNotice';
+import { BreakPage } from '@/components/BreakPage';
+import { breakForVisitor } from '@/lib/term-break-data';
 import { query } from '@/lib/db';
 import { getStudent } from '@/lib/session';
 import { heroHearts } from '@/lib/attendance/repo';
@@ -125,6 +128,8 @@ interface Tool {
 }
 
 export default async function Home() {
+  const closed = await breakForVisitor();
+  if (closed) return <BreakPage info={closed} now={Date.now()} />;
   const studentLoad = getStudent();
   const [s, student, timetable, h, studyCount, groupCount] = await Promise.all([
     stats(),
@@ -201,6 +206,7 @@ export default async function Home() {
 
   return (
     <>
+      <BreakNotice />
       <SiteHeader />
       <main id="main">
         <section className={styles.hero} aria-labelledby="hero-title" data-story="hero">
