@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { json, query, transaction } from '../db';
 import { newId } from '../crypto';
 import { todayISO } from '../time';
@@ -28,6 +29,9 @@ export interface PlanRecord {
   assigned: number;
   updatedAt: string;
 }
+
+/** What matching a class to its plan needs: everything but the map of the room. */
+export type PlanSummary = Omit<PlanRecord, 'layout' | 'assigned'>;
 
 export interface MySeat {
   plan: Omit<PlanRecord, 'assigned' | 'sourceName' | 'active' | 'position' | 'updatedAt'>;
@@ -60,7 +64,7 @@ interface PlanRow {
   assigned?: number;
 }
 
-function toPlan(row: PlanRow): PlanRecord {
+function toSummary(row: Omit<PlanRow, 'layout'>): PlanSummary {
   return {
     id: row.id,
     code: row.code,
@@ -70,12 +74,10 @@ function toPlan(row: PlanRow): PlanRecord {
     aliases: row.aliases ?? [],
     validFrom: row.valid_from,
     validTo: row.valid_to,
-    layout: row.layout,
     notes: row.notes,
     sourceName: row.source_name,
     position: Number(row.position),
     active: row.active,
-    assigned: Number(row.assigned ?? 0),
     updatedAt: new Date(row.updated_at).toISOString(),
   };
 }
@@ -91,15 +93,20 @@ export async function listPlans(): Promise<PlanRecord[]> {
     `SELECT p.*, (SELECT count(*)::int FROM seat_assignments a WHERE a.plan_id = p.id) AS assigned
      FROM seating_plans p ORDER BY p.kind, p.valid_from NULLS FIRST, p.position, p.code`,
   );
-  return rows.map(toPlan);
+  return rows.map((row) => ({ ...toSummary(row), layout: row.layout, assigned: Number(row.assigned ?? 0) }));
 }
 
-export async function activePlanSummaries() {
-  const rows = await query<PlanRow>(`SELECT * FROM seating_plans WHERE active ORDER BY kind, position, code`);
-  return rows.map(toPlan);
-}
+/** The plans in use, read once per page however many parts of it ask. */
+export const activePlanSummaries = cache(async (): Promise<PlanSummary[]> => {
+  const rows = await query<Omit<PlanRow, 'layout'>>(
+    `SELECT id, code, title, kind, room, aliases, valid_from, valid_to, notes, source_name, position, active, updated_at
+       FROM seating_plans WHERE active ORDER BY kind, position, code`,
+  );
+  return rows.map(toSummary);
+});
 
-export async function seatsForStudent(rollNo: string): Promise<MySeat[]> {
+/** Every plan in use with this student's own seat on it (once per page). */
+export const seatsForStudent = cache(async (rollNo: string): Promise<MySeat[]> => {
   const rows = await query<
     PlanRow & {
       row_label: string | null;
@@ -119,21 +126,10 @@ export async function seatsForStudent(rollNo: string): Promise<MySeat[]> {
   );
   const today = todayISO();
   return rows.map((row) => {
-    const plan = toPlan(row);
+    const { id, code, title, kind, room, aliases, validFrom, validTo, notes } = toSummary(row);
     return {
-      plan: {
-        id: plan.id,
-        code: plan.code,
-        title: plan.title,
-        kind: plan.kind,
-        room: plan.room,
-        aliases: plan.aliases,
-        validFrom: plan.validFrom,
-        validTo: plan.validTo,
-        layout: plan.layout,
-        notes: plan.notes,
-      },
-      status: planStatus(plan, today),
+      plan: { id, code, title, kind, room, aliases, validFrom, validTo, layout: row.layout, notes },
+      status: planStatus({ validFrom, validTo }, today),
       seat:
         row.seat_number === null || row.row_index === null
           ? null
@@ -147,7 +143,7 @@ export async function seatsForStudent(rollNo: string): Promise<MySeat[]> {
             },
     };
   });
-}
+});
 
 export interface ImportOptions {
   mode: 'replace' | 'add';
@@ -173,23 +169,19 @@ export async function importSeating(parsed: ParsedSeatingWorkbook, opts: ImportO
     }
 
     // Roster: add new students, refresh names that came from earlier seating imports.
-    const rosterRolls = new Set(plans.flatMap((p) => p.rows.flatMap((r) => r.seats.map((s) => s.rollNo).filter(Boolean)))) as Set<string>;
-    let addedStudents = 0;
-    for (const student of parsed.students) {
-      if (!rosterRolls.has(student.rollNo)) continue;
-      const res = await tx.query<{ inserted: boolean }>(
-        `INSERT INTO students (roll_no, name, source) VALUES ($1, $2, 'seating')
-         ON CONFLICT (roll_no) DO UPDATE SET
-           name = CASE WHEN students.source = 'seating' THEN EXCLUDED.name ELSE students.name END,
-           updated_at = now()
-         RETURNING (xmax = 0) AS inserted`,
-        [student.rollNo, student.name],
-      );
-      if (res.rows[0]?.inserted) addedStudents++;
-    }
+    const seated = new Set(plans.flatMap((p) => p.rows.flatMap((r) => r.seats.map((s) => s.rollNo))));
+    const names = new Map(parsed.students.filter((s) => seated.has(s.rollNo)).map((s) => [s.rollNo, s.name]));
+    const roster = await tx.query<{ inserted: boolean }>(
+      `INSERT INTO students (roll_no, name, source) SELECT r.roll, r.name, 'seating' FROM unnest($1::text[], $2::text[]) AS r(roll, name)
+       ON CONFLICT (roll_no) DO UPDATE SET
+         name = CASE WHEN students.source = 'seating' THEN EXCLUDED.name ELSE students.name END,
+         updated_at = now()
+       RETURNING (xmax = 0) AS inserted`,
+      [[...names.keys()], [...names.values()]],
+    );
+    const addedStudents = roster.rows.filter((r) => r.inserted).length;
 
-    let position = 0;
-    for (const plan of plans) {
+    for (const [position, plan] of plans.entries()) {
       const id = newId();
       const layout: LayoutRow[] = plan.rows.map((row) => ({
         label: row.label,
@@ -199,28 +191,25 @@ export async function importSeating(parsed: ParsedSeatingWorkbook, opts: ImportO
       await tx.query(
         `INSERT INTO seating_plans (id, code, title, kind, room, valid_from, valid_to, layout, source_name, batch_id, position)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11)`,
-        [id, plan.code, plan.title, opts.kind, opts.room, opts.validFrom, opts.validTo, json(layout), `${opts.sourceName} › ${plan.sheetName}`, batchId, position++],
+        [id, plan.code, plan.title, opts.kind, opts.room, opts.validFrom, opts.validTo, json(layout), `${opts.sourceName} › ${plan.sheetName}`, batchId, position],
       );
-      for (const [rowIndex, row] of plan.rows.entries()) {
-        for (const seat of row.seats) {
-          if (!seat.rollNo) continue;
-          const conflict = plan.conflicts[seat.rollNo];
-          await tx.query(
-            `INSERT INTO seat_assignments (plan_id, roll_no, row_label, row_number, row_index, seat_number, position, note)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-            [
-              id,
-              seat.rollNo,
-              row.label,
-              row.number,
-              rowIndex,
-              seat.seatNumber,
-              seat.position,
-              conflict ? `The official sheet also lists your roll number at ${conflict}. Please confirm with your class representative.` : null,
-            ],
-          );
-        }
-      }
+      const seats = plan.rows.flatMap((row, rowIndex) =>
+        row.seats.flatMap((seat) => (seat.rollNo ? [{ row, rowIndex, seat, conflict: plan.conflicts[seat.rollNo] }] : [])),
+      );
+      await tx.query(
+        `INSERT INTO seat_assignments (plan_id, roll_no, row_label, row_number, row_index, seat_number, position, note)
+         SELECT $1, * FROM unnest($2::text[], $3::text[], $4::int[], $5::int[], $6::int[], $7::int[], $8::text[])`,
+        [
+          id,
+          seats.map((s) => s.seat.rollNo),
+          seats.map((s) => s.row.label),
+          seats.map((s) => s.row.number),
+          seats.map((s) => s.rowIndex),
+          seats.map((s) => s.seat.seatNumber),
+          seats.map((s) => s.seat.position),
+          seats.map((s) => (s.conflict ? `The official sheet also lists your roll number at ${s.conflict}. Please confirm with your class representative.` : null)),
+        ],
+      );
     }
     return { batchId, imported: plans.length, removed, addedStudents };
   });

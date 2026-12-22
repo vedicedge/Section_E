@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { api } from '@/lib/client-api';
+import { plural } from '@/lib/plural';
 import { formatDateTime, relativeTime } from '@/lib/time';
-import { copyKind, plural, StatusNote, type PanelProps, type SaveResult, type Status } from './shared';
+import { StatusNote, type PanelProps, type SaveResult, type Status } from './shared';
 import styles from '../../admin.module.css';
 import css from './timetable-admin.module.css';
 
@@ -47,7 +48,7 @@ export function LinkSource({ d, now, onSaved, section }: PanelProps & { section:
   }
 
   const canRefresh = active && Boolean(d.config.url) && d.config.enabled;
-  const linkCopy = d.cache && copyKind(d.cache) === 'link' && d.cache.sourceMatches ? d.cache : null;
+  const linkCopy = d.cache && d.cache.kind === 'link' && d.cache.sourceMatches ? d.cache : null;
 
   return (
     <section className={css.sub} aria-labelledby={`${uid}-title`}>
@@ -115,4 +116,3 @@ export function LinkSource({ d, now, onSaved, section }: PanelProps & { section:
     </section>
   );
 }
-

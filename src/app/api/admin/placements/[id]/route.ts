@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ok, readJson, requireAdmin, route } from '@/lib/http';
+import { ok, readJson, requireAdmin, route, type IdContext } from '@/lib/http';
 import { pptSummary } from '@/lib/placements/format';
 import { approvePlacement, dismissPlacement, withdrawPlacement } from '@/lib/placements/repo';
 import { pushConfigured, sendPush } from '@/lib/push';
@@ -32,7 +32,7 @@ const body = z.discriminatedUnion('action', [
 ]);
 
 /** Approves a pending PPT (and tells the listed students) dismisses it, or withdraws an approved one. */
-export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
+export const POST = route<IdContext>(async (req, { params }) => {
   await requireAdmin();
   const { id } = await params;
   const input = await readJson(req, body);

@@ -3,7 +3,6 @@ import css from './timetable-admin.module.css';
 
 export type Diagnostics = TimetableDiagnostics;
 export type Mode = TimetableMode;
-export type CachedCopy = NonNullable<Diagnostics['cache']>;
 export type Status = { kind: 'ok' | 'error'; text: string } | null;
 
 /** What PUT/POST /api/admin/timetable answer with. */
@@ -26,14 +25,7 @@ export const MODE_LABEL: Record<Mode, string> = {
   upload: 'Manual upload',
 };
 
-/** Which source produced the cached copy. */
-export function copyKind(c: CachedCopy): Mode {
-  return c.kind;
-}
-
 export const isGoogleLink = (url: string | null): url is string => Boolean(url && /^https:\/\/(docs|drive)\.google\.com\//i.test(url.trim()));
-
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Polite live region that stays mounted, so screen readers announce each new message. */
 export function StatusNote({ status }: { status: Status }) {

@@ -22,7 +22,7 @@ export default async function AdminSeating() {
           </p>
         </div>
       </header>
-      <SeatingUpload hasPlans={plans.length > 0} />
+      <SeatingUpload />
       <PlanTable plans={plans} />
     </div>
   );

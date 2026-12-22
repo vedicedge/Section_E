@@ -16,6 +16,7 @@ import {
 import type { AttendanceConfigInput } from '@/lib/attendance/repo';
 import type { SubjectOption } from '@/lib/homework/repo';
 import { subjectKey } from '@/lib/names';
+import { plural } from '@/lib/plural';
 import styles from '../../admin.module.css';
 import css from './attendance.module.css';
 
@@ -42,8 +43,6 @@ interface Draft {
   termLabel: string;
   rows: Row[];
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function toDraft(config: AttendanceConfig): Draft {
   return {

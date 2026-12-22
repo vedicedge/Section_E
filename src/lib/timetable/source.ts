@@ -127,7 +127,7 @@ async function downloadGoogle(src: Extract<ParsedSource, { kind: 'google' }>, ap
         const lm = res.headers.get('last-modified');
         return { bytes, fileName: fileNameFrom(res), modifiedAt: lm ? new Date(lm).toISOString() : null, via: 'public link' };
       }
-      lastError = res.ok ? explainHtml(res.status) : res.status === 404 ? explainHtml(404) : explainHtml(res.status);
+      lastError = explainHtml(res.status);
     } catch (err) {
       lastError = err instanceof SourceError ? err : new SourceError('network', String(err));
     }

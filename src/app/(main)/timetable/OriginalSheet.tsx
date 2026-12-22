@@ -1,18 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { Grid } from '@/lib/grid';
+import { columnName, type Grid } from '@/lib/grid';
 import styles from './timetable.module.css';
-
-function colName(c: number) {
-  let s = '';
-  let n = c + 1;
-  while (n > 0) {
-    s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
-    n = Math.floor((n - 1) / 26);
-  }
-  return s;
-}
 
 /** Renders the workbook as published (merged cells, bold, strike-through, fills), Section E cells outlined. */
 export function OriginalSheet({ sheets, highlight, fileName }: { sheets: Grid[]; highlight: string[]; fileName: string | null }) {
@@ -61,7 +51,7 @@ export function OriginalSheet({ sheets, highlight, fileName }: { sheets: Grid[];
               <th aria-hidden />
               {Array.from({ length: sheet.cols }, (_, c) => (
                 <th key={c} scope="col">
-                  {colName(c)}
+                  {columnName(c)}
                 </th>
               ))}
             </tr>
@@ -74,7 +64,7 @@ export function OriginalSheet({ sheets, highlight, fileName }: { sheets: Grid[];
                   if (layout.covered.has(`${r}:${c}`)) return null;
                   const cell = row[c];
                   const span = layout.spans.get(`${r}:${c}`);
-                  const address = `${colName(c)}${r + 1}`;
+                  const address = `${columnName(c)}${r + 1}`;
                   const isE = marked.has(`${sheet.name}!${address}`);
                   const hit = q && cell?.text.toLowerCase().includes(q);
                   const style: React.CSSProperties = {};

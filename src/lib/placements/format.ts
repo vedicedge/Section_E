@@ -1,6 +1,4 @@
-import { weekdayOf } from '../time';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+import { formatClock, MONTHS, weekdayOf } from '../time';
 
 /** '2026-11-20' → 'Fri 20 Nov' */
 export function pptDay(iso: string): string {
@@ -10,8 +8,7 @@ export function pptDay(iso: string): string {
 
 /** '19:00' → '7:00 PM' */
 export function pptClock(hhmm: string): string {
-  const [h, m] = hhmm.split(':').map(Number);
-  return `${h! % 12 === 0 ? 12 : h! % 12}:${String(m).padStart(2, '0')} ${h! >= 12 ? 'PM' : 'AM'}`;
+  return formatClock(hhmm).toUpperCase();
 }
 
 /** 'Godrej Properties PPT · Fri 20 Nov, 7:00 PM · Auditorium' (the venue is left out when there is none). */

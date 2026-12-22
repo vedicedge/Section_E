@@ -1,7 +1,10 @@
 import 'server-only';
+import { cache as oncePerPage } from 'react';
 import { env } from '../env';
 import { safeEqual, sha256 } from '../crypto';
-import { getSetting, setSetting } from '../settings';
+import { queryOne } from '../db';
+import { getSetting, patchSetting, readSetting, setSetting } from '../settings';
+import type { Grid } from '../grid';
 import { readWorkbook } from '../xlsx';
 import { describeSource, downloadSource, parseSourceUrl, SourceError } from './source';
 import { parseTimetable, PARSER_VERSION, type ParsedTimetable, type Session } from './parse';
@@ -39,6 +42,13 @@ export interface Change {
   detectedAt: string;
 }
 
+/** What the sheet says, without the grid itself, which only the page showing it needs (see getTimetableSheets). */
+type TimetableData = Omit<ParsedTimetable, 'sheets'>;
+
+/**
+ * The saved copy. Next to these fields the database also holds `data.sheets` (the grid) and, for relay
+ * and upload copies, `raw` (the workbook in base64, so a parser upgrade can read it again).
+ */
 interface CacheRecord {
   /** Which source produced this copy: the link URL, 'relay' or 'upload'. */
   sourceKey: string;
@@ -53,11 +63,9 @@ interface CacheRecord {
   sourceModifiedAt: string | null; // as reported by the source (Drive / Apps Script / Last-Modified)
   /** When the source last delivered the whole workbook (download, relay push, upload), changed or not. */
   receivedAt?: string;
-  data: ParsedTimetable;
+  data: TimetableData;
   changes: Change[];
   lastError: { code: string; message: string; at: string } | null;
-  /** base64 workbook for relay/upload copies, so a parser upgrade can re-read it without the source. */
-  raw?: string;
 }
 
 export interface TimetableError {
@@ -79,7 +87,7 @@ export type TimetableState =
       checkedAt: string;
       contentChangedAt: string;
       sourceModifiedAt: string | null;
-      data: ParsedTimetable;
+      data: TimetableData;
       changes: Change[];
       error?: TimetableError;
     };
@@ -92,8 +100,7 @@ export const RELAY_QUIET_MS = 5 * 3600 * 1000;
 
 /* ------------------------------------------------------------------ config */
 
-export async function getTimetableConfig(): Promise<TimetableConfig> {
-  const saved = await getSetting<Partial<TimetableConfig>>(CONFIG_KEY);
+function toConfig(saved: Partial<TimetableConfig> | null): TimetableConfig {
   return {
     enabled: saved?.enabled ?? true,
     mode: saved?.mode ?? 'link',
@@ -103,9 +110,12 @@ export async function getTimetableConfig(): Promise<TimetableConfig> {
   };
 }
 
+export async function getTimetableConfig(): Promise<TimetableConfig> {
+  return toConfig(await getSetting(CONFIG_KEY));
+}
+
 export async function saveTimetableConfig(patch: Partial<TimetableConfig>) {
-  const current = (await getSetting<Partial<TimetableConfig>>(CONFIG_KEY)) ?? {};
-  await setSetting(CONFIG_KEY, { ...current, ...patch });
+  await patchSetting(CONFIG_KEY, patch);
 }
 
 /**
@@ -187,12 +197,25 @@ function toState(cache: CacheRecord, mode: TimetableMode, status: 'ok' | 'stale'
   };
 }
 
+/** The saved copy without its two large parts, the grid and the workbook: every page with a class on it reads this. */
 async function readCache(): Promise<CacheRecord | null> {
-  const cache = await getSetting<CacheRecord & { sourceUrl?: string }>(CACHE_KEY);
+  const row = await queryOne<{ value: CacheRecord & { sourceUrl?: string } }>(`SELECT (value - 'raw') #- '{data,sheets}' AS value FROM app_settings WHERE key = $1`, [CACHE_KEY]);
+  const cache = row?.value;
   if (!cache) return null;
   // Copies saved before source modes existed used `sourceUrl`.
   if (!cache.sourceKey && cache.sourceUrl) cache.sourceKey = cache.sourceUrl;
   return cache;
+}
+
+async function readWorkbookCopy(): Promise<Buffer | null> {
+  const row = await queryOne<{ raw: string | null }>(`SELECT value->>'raw' AS raw FROM app_settings WHERE key = $1`, [CACHE_KEY]);
+  return row?.raw ? Buffer.from(row.raw, 'base64') : null;
+}
+
+/** The official sheet cell by cell, as last saved. */
+export async function getTimetableSheets(): Promise<Grid[]> {
+  const row = await queryOne<{ sheets: Grid[] | null }>(`SELECT value #> '{data,sheets}' AS sheets FROM app_settings WHERE key = $1`, [CACHE_KEY]);
+  return row?.sheets ?? [];
 }
 
 export interface IncomingFile {
@@ -202,10 +225,6 @@ export interface IncomingFile {
   via: string;
 }
 
-/**
- * Stores a freshly obtained workbook: re-parses only when the content (or parser) changed, records
- * what changed for Section E since the previous copy, and keeps recent changes for 72 hours.
- */
 interface StoreOptions {
   /** Re-reading a stored copy isn't a sign of life from the source: keep its checkedAt. */
   reparse?: boolean;
@@ -213,6 +232,10 @@ interface StoreOptions {
   canWrite?: () => Promise<boolean>;
 }
 
+/**
+ * Stores a freshly obtained workbook: re-parses only when the content (or parser) changed, records
+ * what changed for Section E since the previous copy, and keeps recent changes for 72 hours.
+ */
 async function store(
   sourceKey: string,
   file: IncomingFile,
@@ -223,54 +246,51 @@ async function store(
   const now = new Date().toISOString();
   const buffer = Buffer.from(file.bytes);
   const hash = sha256(buffer);
-  const keepRaw = sourceKey === 'relay' || sourceKey === 'upload';
-  const sameSource = Boolean(cache && cache.sourceKey === sourceKey);
-  // Changes are only meaningful against a copy parsed for the same section.
-  const comparable = Boolean(cache && sameSource && cache.section === config.section);
-  let next: CacheRecord;
-  const sameParse = cache?.parserVersion === PARSER_VERSION && cache?.section === config.section;
-  if (cache && sameSource && cache.hash === hash && sameParse && cache.data) {
-    next = {
-      ...cache,
+  const canWrite = opts.canWrite ?? (async () => true);
+  const previous = cache?.sourceKey === sourceKey ? cache : null;
+  if (previous?.data && previous.hash === hash && previous.parserVersion === PARSER_VERSION && previous.section === config.section) {
+    const patch = {
       checkedAt: now,
       receivedAt: now,
-      sourceModifiedAt: file.modifiedAt ?? cache.sourceModifiedAt,
+      sourceModifiedAt: file.modifiedAt ?? previous.sourceModifiedAt,
       lastError: null,
       via: file.via,
     };
-  } else {
-    const grids = await readWorkbook(buffer);
-    const data = parseTimetable(grids, { section: config.section });
-    const contentChanged = !cache || !sameSource || cache.hash !== hash;
-    const fresh = cache && comparable && contentChanged && cache.data ? diff(cache.data.sessions, data.sessions, now) : [];
-    const freshKeys = new Set(fresh.map((c) => c.key));
-    const carried = cache && comparable ? cache.changes.filter((c) => !freshKeys.has(c.key) && Date.parse(c.detectedAt) > Date.now() - CHANGE_WINDOW_MS) : [];
-    next = {
-      sourceKey,
-      hash,
-      parserVersion: PARSER_VERSION,
-      section: config.section,
-      fileName: file.fileName,
-      via: file.via,
-      checkedAt: opts.reparse && cache ? cache.checkedAt : now,
-      receivedAt: opts.reparse && cache ? cache.receivedAt : now,
-      contentChangedAt: contentChanged || !cache ? now : cache.contentChangedAt,
-      sourceModifiedAt: file.modifiedAt,
-      data,
-      changes: [...fresh, ...carried],
-      lastError: opts.reparse && cache ? cache.lastError : null,
-    };
+    if (await canWrite()) await patchSetting(CACHE_KEY, patch);
+    return { ...previous, ...patch };
   }
-  if (keepRaw) next.raw = buffer.toString('base64');
-  else delete next.raw;
-  if (!opts.canWrite || (await opts.canWrite())) await setSetting(CACHE_KEY, next);
+
+  const data = parseTimetable(await readWorkbook(buffer), { section: config.section });
+  const contentChanged = previous?.hash !== hash;
+  // Changes are only meaningful against a copy parsed for the same section.
+  const comparable = previous?.section === config.section ? previous : null;
+  const fresh = comparable?.data && contentChanged ? diff(comparable.data.sessions, data.sessions, now) : [];
+  const freshKeys = new Set(fresh.map((c) => c.key));
+  const carried = comparable?.changes.filter((c) => !freshKeys.has(c.key) && Date.parse(c.detectedAt) > Date.now() - CHANGE_WINDOW_MS) ?? [];
+  const reparsed = opts.reparse ? cache : null;
+  const next = {
+    sourceKey,
+    hash,
+    parserVersion: PARSER_VERSION,
+    section: config.section,
+    fileName: file.fileName,
+    via: file.via,
+    checkedAt: reparsed ? reparsed.checkedAt : now,
+    receivedAt: reparsed ? reparsed.receivedAt : now,
+    contentChangedAt: previous && !contentChanged ? previous.contentChangedAt : now,
+    sourceModifiedAt: file.modifiedAt,
+    data,
+    changes: [...fresh, ...carried],
+    lastError: reparsed?.lastError ?? null,
+    ...(sourceKey === 'relay' || sourceKey === 'upload' ? { raw: buffer.toString('base64') } : {}),
+  };
+  if (await canWrite()) await setSetting(CACHE_KEY, next);
   return next;
 }
 
 /** Relay / upload entry point: accept a workbook pushed to us. Throws on unreadable files. */
 export async function ingestWorkbook(sourceKey: 'relay' | 'upload', file: IncomingFile): Promise<TimetableState> {
-  const config = await getTimetableConfig();
-  const cache = await readCache();
+  const [config, cache] = await Promise.all([getTimetableConfig(), readCache()]);
   try {
     const next = await store(sourceKey, file, config, cache);
     return toState(next, sourceKey, 'ok');
@@ -278,7 +298,7 @@ export async function ingestWorkbook(sourceKey: 'relay' | 'upload', file: Incomi
     const message = err instanceof Error ? err.message : 'The workbook could not be read.';
     // Only flag the copy this source produced; a bad upload mustn't mark the relay's copy as failing.
     if (cache && cache.sourceKey === sourceKey) {
-      await setSetting(CACHE_KEY, { ...cache, lastError: { code: 'parse', message, at: new Date().toISOString() } });
+      await patchSetting(CACHE_KEY, { lastError: { code: 'parse', message, at: new Date().toISOString() } });
     }
     throw new SourceError('not_xlsx', message);
   }
@@ -290,12 +310,11 @@ export async function ingestWorkbook(sourceKey: 'relay' | 'upload', file: Incomi
  * relay to send the workbook. The rule lives in relay-policy.ts.
  */
 export async function relayHeartbeat(modifiedAt: string | null): Promise<boolean> {
-  const cache = await readCache();
-  const { section } = await getTimetableConfig();
+  const [cache, { section }] = await Promise.all([readCache(), getTimetableConfig()]);
   if (!cache || relayNeedsFile(cache, modifiedAt, { parserVersion: PARSER_VERSION, section })) {
     return false;
   }
-  await setSetting(CACHE_KEY, { ...cache, checkedAt: new Date().toISOString(), lastError: null });
+  await patchSetting(CACHE_KEY, { checkedAt: new Date().toISOString(), lastError: null });
   return true;
 }
 
@@ -309,7 +328,7 @@ let inflight: Promise<TimetableState> | null = null;
  */
 function stillLinkedTo(url: string) {
   return async () => {
-    const config = await getTimetableConfig();
+    const config = toConfig(await readSetting(CONFIG_KEY));
     return config.enabled && config.mode === 'link' && config.url === url;
   };
 }
@@ -333,7 +352,7 @@ async function refreshFromLink(config: TimetableConfig & { url: string }, cache:
         : { code: 'parse', message: err instanceof Error ? err.message : 'The timetable could not be read.' };
     console.error('[section-e] timetable refresh failed:', error.message);
     if (cache && cache.sourceKey === config.url && cache.data) {
-      if (await stillLinkedTo(config.url)()) await setSetting(CACHE_KEY, { ...cache, lastError: { ...error, at: now } });
+      if (await stillLinkedTo(config.url)()) await patchSetting(CACHE_KEY, { lastError: { ...error, at: now } });
       return toState(cache, 'link', 'stale', error);
     }
     return { status: 'error', mode: 'link', error, source: describeSource(source) };
@@ -342,24 +361,26 @@ async function refreshFromLink(config: TimetableConfig & { url: string }, cache:
 
 /* ------------------------------------------------------------------ reads */
 
-export async function getTimetable(opts: { force?: boolean } = {}): Promise<TimetableState> {
-  const config = await getTimetableConfig();
+/** The timetable as visitors see it, worked out once per page however many parts of it ask. */
+export const getTimetable = oncePerPage(() => loadTimetable(false));
+
+/** The same, but a linked sheet is downloaded again even if our copy is recent. */
+export const refreshTimetable = () => loadTimetable(true);
+
+async function loadTimetable(force: boolean): Promise<TimetableState> {
+  const [config, saved] = await Promise.all([getTimetableConfig(), readCache()]);
+  let cache = saved;
   if (!config.enabled) return { status: 'disabled' };
   const key = sourceKeyOf(config);
   if (!key) return { status: 'unconfigured' };
-  let cache = await readCache();
 
   if (config.mode !== 'link') {
     if (!cache || cache.sourceKey !== key || !cache.data) return { status: 'pending', mode: config.mode };
-    if ((cache.parserVersion !== PARSER_VERSION || cache.section !== config.section) && cache.raw) {
+    if (cache.parserVersion !== PARSER_VERSION || cache.section !== config.section) {
       // Parser upgraded or section changed since this copy arrived: re-read the stored workbook.
-      cache = await store(
-        key,
-        { bytes: Buffer.from(cache.raw, 'base64'), fileName: cache.fileName, modifiedAt: cache.sourceModifiedAt, via: cache.via },
-        config,
-        cache,
-        { reparse: true },
-      );
+      const bytes = await readWorkbookCopy();
+      const file = { fileName: cache.fileName, modifiedAt: cache.sourceModifiedAt, via: cache.via };
+      if (bytes) cache = await store(key, { ...file, bytes }, config, cache, { reparse: true });
     }
     if (config.mode === 'relay' && Date.now() - Date.parse(cache.checkedAt) > RELAY_QUIET_MS) {
       return toState(cache, 'relay', 'stale', {
@@ -372,7 +393,7 @@ export async function getTimetable(opts: { force?: boolean } = {}): Promise<Time
 
   const ttl = env.timetableTtlSeconds * 1000;
   const usable = cache && cache.sourceKey === key && cache.parserVersion === PARSER_VERSION && cache.section === config.section;
-  if (usable && !opts.force && Date.now() - Date.parse(cache!.checkedAt) < ttl) {
+  if (usable && !force && Date.now() - Date.parse(cache!.checkedAt) < ttl) {
     return toState(cache!, 'link', 'ok');
   }
   if (!inflight) {

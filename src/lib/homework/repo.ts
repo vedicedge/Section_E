@@ -1,11 +1,11 @@
 import 'server-only';
+import { cache } from 'react';
 import { query, queryOne, transaction } from '../db';
 import { newId } from '../crypto';
 import { HttpError } from '../http';
-import { matchSubject } from '../timetable/match';
 import { subjectKey } from '../names';
-import { getTimetable } from '../timetable/service';
-import { activePlanSummaries, type PlanRecord } from '../seating/repo';
+import { classContext } from '../schedule';
+import { activePlanSummaries } from '../seating/repo';
 import { addDays, todayISO } from '../time';
 import { bucketOf, compareDue, resolveDue, type DueBucket, type DueContext, type DueMode, type ResolvedDue } from './due';
 
@@ -75,23 +75,10 @@ export async function homeworkSubjects(): Promise<SubjectOption[]> {
 
 /* ------------------------------------------------------ due resolution */
 
-/**
- * Timetable context for resolving "next class" deadlines, or null when the timetable is off,
- * unavailable, or its layout couldn't be read.
- */
-export async function loadDueContext(plans?: PlanRecord[]): Promise<DueContext | null> {
-  const state = await getTimetable().catch(() => null);
-  if (!state || (state.status !== 'ok' && state.status !== 'stale') || !state.data.detection.ok) return null;
-  const subjects = (plans ?? (await activePlanSummaries())).filter((p) => p.kind === 'class');
-  const cache = new Map<string, string | null>();
-  return {
-    sessions: state.data.sessions,
-    subjectOf: (s) => {
-      if (!cache.has(s.id)) cache.set(s.id, matchSubject(s.text, subjects)?.code ?? null);
-      return cache.get(s.id)!;
-    },
-  };
-}
+/** The timetable matched to the class plans, for "next class" deadlines (once per page). */
+export const loadDueContext = cache(async (): Promise<DueContext | null> => {
+  return classContext((await activePlanSummaries()).filter((p) => p.kind === 'class'));
+});
 
 /**
  * Resolves deadlines and refreshes the stored snapshot of next-class dates, so they survive a
@@ -108,11 +95,13 @@ export async function resolveAll(records: HomeworkRecord[], ctx: DueContext | nu
       v.dueMode === 'next_class' &&
       ((v.due.source === 'timetable' && (v.due.date !== v.dueDate || v.due.time !== v.dueTime)) || (v.due.source === 'unknown' && v.dueDate !== null)),
   );
-  for (const v of stale) {
+  if (stale.length) {
     // Guarded so a read racing an admin edit can't write a deadline computed for the old subject/day.
     await query(
-      `UPDATE homework SET due_date = $2, due_time = $3 WHERE id = $1 AND due_mode = 'next_class' AND given_on = $4 AND subject_code = $5`,
-      [v.id, v.due.date, v.due.time, v.givenOn, v.subjectCode],
+      `UPDATE homework h SET due_date = v.due_date, due_time = v.due_time
+         FROM unnest($1::text[], $2::date[], $3::text[], $4::date[], $5::text[]) AS v(id, due_date, due_time, given_on, subject_code)
+        WHERE h.id = v.id AND h.due_mode = 'next_class' AND h.given_on = v.given_on AND h.subject_code = v.subject_code`,
+      [stale.map((v) => v.id), stale.map((v) => v.due.date), stale.map((v) => v.due.time), stale.map((v) => v.givenOn), stale.map((v) => v.subjectCode)],
     );
   }
   return views.sort(compareDue);
@@ -142,9 +131,17 @@ export async function getHomework(id: string): Promise<HomeworkRecord | null> {
   return row ? toRecord(row) : null;
 }
 
-export async function doneIds(rollNo: string): Promise<Set<string>> {
+async function doneIds(rollNo: string): Promise<Set<string>> {
   const rows = await query<{ homework_id: string }>('SELECT homework_id FROM homework_done WHERE roll_no = $1', [rollNo]);
   return new Set(rows.map((r) => r.homework_id));
+}
+
+/** Who ticked off which of these items: roll number → item ids. */
+export async function doneByStudent(homeworkIds: string[]): Promise<Map<string, Set<string>>> {
+  const rows = await query<{ roll_no: string; homework_id: string }>('SELECT roll_no, homework_id FROM homework_done WHERE homework_id = ANY($1::text[])', [homeworkIds]);
+  const out = new Map<string, Set<string>>();
+  for (const r of rows) out.set(r.roll_no, (out.get(r.roll_no) ?? new Set()).add(r.homework_id));
+  return out;
 }
 
 /** How many students on the active roster ticked off each item. */

@@ -36,8 +36,7 @@ export const POST = route(async (req) => {
     await recordFailure(daily);
     throw new HttpError(401, 'That PIN doesn’t match. Forgot it? Tap “Forgot PIN?” below.', 'wrong_pin');
   }
-  await reset(`pin-roll:${student.roll_no}`);
-  await reset(daily[0]!.key);
+  await reset(`pin-roll:${student.roll_no}`, ...daily.map((b) => b.key));
   await setStudentSession(verified.roll_no, Number(verified.session_version));
   return ok({ rollNo: verified.roll_no, firstName: firstName(verified.name) });
 });

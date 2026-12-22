@@ -1,8 +1,8 @@
-import { ok, requireStudent, route } from '@/lib/http';
+import { ok, requireStudent, route, type IdContext } from '@/lib/http';
 import { startAttempt } from '@/lib/quizzes/repo';
 
 /** Starts (or resumes) the signed-in student's attempt. The server owns the clock. */
-export const POST = route<{ params: Promise<{ id: string }> }>(async (_req, { params }) => {
+export const POST = route<IdContext>(async (_req, { params }) => {
   const student = await requireStudent();
   const { id } = await params;
   const attempt = await startAttempt(id, student.rollNo);

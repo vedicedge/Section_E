@@ -26,6 +26,13 @@ export interface Grid {
   hidden?: boolean;
 }
 
+/** The letters over a column: 0 is A, 26 is AA. */
+export function columnName(index: number): string {
+  let name = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
+  return name;
+}
+
 /** Cell lookup that resolves merged ranges to their top-left (master) cell. */
 export function resolver(grid: Grid) {
   const masterOf = new Map<string, [number, number]>();

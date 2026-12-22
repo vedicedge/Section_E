@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { HttpError, ok, readJson, requireStudent, route } from '@/lib/http';
+import { HttpError, ok, readJson, requireStudent, route, type IdContext } from '@/lib/http';
 import { getAttempt, saveProgress } from '@/lib/quizzes/repo';
 import { answersSchema, flaggedSchema } from '@/lib/quizzes/schema';
 
 const body = z.object({ answers: answersSchema, flagged: flaggedSchema.default([]) });
 
 /** Autosave: called every few seconds while a student answers. */
-export const PATCH = route<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
+export const PATCH = route<IdContext>(async (req, { params }) => {
   const student = await requireStudent();
   const { id } = await params;
   const attempt = await getAttempt(id);

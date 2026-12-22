@@ -5,7 +5,8 @@ import {
   type BoardTotals,
   type SubjectStanding,
 } from '@/lib/attendance/calc';
-import { addDays, formatClock, formatDay, weekdayOf } from '@/lib/time';
+import { plural } from '@/lib/plural';
+import { addDays, formatClock, formatDay, MONTHS, weekdayOf } from '@/lib/time';
 import type { HeartState } from './Heart';
 
 /**
@@ -16,7 +17,6 @@ import type { HeartState } from './Heart';
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -235,11 +235,10 @@ export function methodCopy(minPercent: number, sessions = 14): string {
   const hearts = sessions - required;
   const exact = (sessions * Math.round(minPercent * 100)) / 10_000;
   const rounded = !Number.isInteger(exact);
-  const plural = (n: number) => `${n} ${n === 1 ? 'heart' : 'hearts'}`;
   const raw = rounded ? String(Math.round(exact * 100) / 100) : String(exact);
   return (
     `Hearts are the classes you can miss and still reach ${pct}%. ${pct}% of ${sessions} sessions is ${raw}, ` +
-    `so you must attend ${required} — that leaves ${plural(hearts)}${rounded ? `, not ${sessions - Math.floor(exact)}` : ''}. ` +
+    `so you must attend ${required} — that leaves ${plural(hearts, 'heart')}${rounded ? `, not ${sessions - Math.floor(exact)}` : ''}. ` +
     'Attendance rounds up; leave never does.'
   );
 }

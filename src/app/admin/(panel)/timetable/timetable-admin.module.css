@@ -88,7 +88,7 @@
   min-width: 0;
 }
 .switchLabel {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 28px;
   line-height: 1.05;
@@ -204,7 +204,7 @@
   outline-offset: 2px;
 }
 .optionTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 23px;
   line-height: 1.1;
@@ -243,7 +243,7 @@
 }
 .sectionField input {
   text-align: center;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 22px;
   padding-top: 4px;
@@ -272,7 +272,7 @@
   border-top: 1px solid var(--line);
 }
 .subTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 26px;
   line-height: 1.05;
@@ -306,7 +306,7 @@
 }
 .steps > li::before {
   content: counter(step);
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-style: normal;
   font-size: 30px;

@@ -5,23 +5,24 @@
 
 export const APP_TZ = process.env.NEXT_PUBLIC_APP_TIMEZONE || 'Asia/Kolkata';
 
-function parts(date: Date, tz = APP_TZ) {
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    weekday: 'short',
-  });
+// Building a formatter is far slower than using one, so each is made once.
+const PARTS = new Intl.DateTimeFormat('en-CA', {
+  timeZone: APP_TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const STAMP = new Intl.DateTimeFormat('en-IN', { timeZone: APP_TZ, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+function parts(date: Date) {
   const out: Record<string, string> = {};
-  for (const p of fmt.formatToParts(date)) out[p.type] = p.value;
+  for (const p of PARTS.formatToParts(date)) out[p.type] = p.value;
   return out;
 }
 
-/** 'YYYY-MM-DD' in the app time zone. */
 /** A real calendar date as 'YYYY-MM-DD', or null for impossible ones such as 31 Feb or month 13. */
 export function isoDate(y: number, m: number, d: number): string | null {
   if (m < 1 || m > 12 || d < 1 || d > 31) return null;
@@ -30,9 +31,16 @@ export function isoDate(y: number, m: number, d: number): string | null {
   return date.toISOString().slice(0, 10);
 }
 
+/** 'YYYY-MM-DD' in the app time zone. */
 export function todayISO(now = new Date()): string {
   const p = parts(now);
   return `${p.year}-${p.month}-${p.day}`;
+}
+
+/** 'HH:MM' in the app time zone. */
+export function clockOf(at: Date): string {
+  const p = parts(at);
+  return `${p.hour}:${p.minute}`;
 }
 
 /** Minutes since local midnight in the app time zone. */
@@ -54,13 +62,18 @@ export function addDays(iso: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+/** Whole days from `today` to `date` (0 = today). */
+export function daysUntil(date: string, today = todayISO()): number {
+  return (Date.parse(date) - Date.parse(today)) / 86_400_000;
+}
+
 /** Monday of the week containing `iso`. */
 export function startOfWeek(iso: string): string {
   const idx = WEEKDAYS.indexOf(weekdayOf(iso));
   return addDays(iso, idx === 0 ? -6 : 1 - idx);
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** '2026-10-12' → 'Mon, 12 Oct' */
 export function formatDay(iso: string, withYear = false): string {
@@ -98,14 +111,7 @@ export function relativeTime(from: Date | string | number, now = Date.now()): st
 
 /** Absolute timestamp in the app zone: '11 Oct, 6:42 pm'. */
 export function formatDateTime(value: Date | string | number): string {
-  const d = new Date(value);
-  return new Intl.DateTimeFormat('en-IN', {
-    timeZone: APP_TZ,
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(d);
+  return STAMP.format(new Date(value));
 }
 
 /** Value for <input type="datetime-local"> in the app zone. */

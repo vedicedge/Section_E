@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { isAdmin } from '@/lib/session';
+import { requireAdminPage } from '@/lib/admin-guard';
 import { getTimetableDiagnostics } from '@/lib/timetable/service';
 import { TimetableSettings } from './TimetableSettings';
 import styles from '../../admin.module.css';
@@ -11,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminTimetable() {
   // The layout's check does not re-run on client-side navigation, and this page carries the sheet link.
-  if (!(await isAdmin())) redirect('/admin/login');
+  await requireAdminPage();
   const diagnostics = await getTimetableDiagnostics();
   return (
     <div className={`${styles.stack} ${css.page}`}>

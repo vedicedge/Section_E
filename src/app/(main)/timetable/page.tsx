@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getTimetable, membersOnly, type TimetableMode } from '@/lib/timetable/service';
-import { matchSubject } from '@/lib/timetable/match';
-import { activePlanSummaries, planStatus, seatsForStudent } from '@/lib/seating/repo';
+import { getTimetable, getTimetableSheets, membersOnly, type TimetableMode } from '@/lib/timetable/service';
+import { pickPlan } from '@/lib/schedule';
+import { activePlanSummaries, seatsForStudent } from '@/lib/seating/repo';
 import { getStudent } from '@/lib/session';
 import { formatDateTime, relativeTime, todayISO } from '@/lib/time';
 import { Hourglass, Pavilion } from '@/components/Engravings';
@@ -141,12 +141,7 @@ async function TimetableBody() {
   const today = todayISO();
 
   const sessions: TimetableSession[] = state.data.sessions.map((s) => {
-    const date = s.date ?? today;
-    const valid = plans.filter((p) => planStatus(p, date) === 'current');
-    const plan =
-      (s.status === 'exam' ? matchSubject(s.text, valid.filter((p) => p.kind === 'exam')) : null) ??
-      matchSubject(s.text, valid.filter((p) => p.kind === 'class')) ??
-      matchSubject(s.text, valid);
+    const plan = pickPlan(s, plans, s.date ?? today);
     const change = changeByKey.get(s.key);
     const seat = plan ? seatByPlan.get(plan.id) : undefined;
     return {
@@ -241,7 +236,7 @@ async function TimetableBody() {
       )}
       <TimetableView
         sessions={sessions}
-        sheets={state.data.sheets}
+        sheets={await getTimetableSheets()}
         detected={state.data.detection.ok}
         summary={state.data.detection.summary}
         changes={state.changes}

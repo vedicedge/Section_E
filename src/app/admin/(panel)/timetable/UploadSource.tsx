@@ -1,8 +1,10 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
+import { api } from '@/lib/client-api';
+import { plural } from '@/lib/plural';
 import { formatDateTime, relativeTime } from '@/lib/time';
-import { copyKind, plural, StatusNote, type Diagnostics, type PanelProps, type Status } from './shared';
+import { StatusNote, type Diagnostics, type PanelProps, type Status } from './shared';
 import styles from '../../admin.module.css';
 import css from './timetable-admin.module.css';
 
@@ -23,7 +25,7 @@ export function UploadSource({ d, now, onSaved }: PanelProps) {
   const [status, setStatus] = useState<Status>(null);
   const [result, setResult] = useState<(UploadResult & { fileName: string }) | null>(null);
 
-  const copy = d.config.mode === 'upload' && d.cache && copyKind(d.cache) === 'upload' && d.cache.sourceMatches ? d.cache : null;
+  const copy = d.config.mode === 'upload' && d.cache && d.cache.kind === 'upload' && d.cache.sourceMatches ? d.cache : null;
 
   async function upload(e: React.FormEvent) {
     e.preventDefault();
@@ -36,23 +38,11 @@ export function UploadSource({ d, now, onSaved }: PanelProps) {
     setResult(null);
     const form = new FormData();
     form.set('file', file);
-    let res: Response;
-    let body: UploadResult | { error?: { message?: string } } | null;
-    try {
-      res = await fetch('/api/admin/timetable/upload', { method: 'POST', body: form, cache: 'no-store' });
-      body = await res.json().catch(() => null);
-    } catch {
-      setBusy(false);
-      return setStatus({ kind: 'error', text: 'You seem to be offline. Check your connection and try again.' });
-    }
+    const res = await api<UploadResult>('/api/admin/timetable/upload', form);
     setBusy(false);
-    if (!res.ok || !body || !('diagnostics' in body)) {
-      const message = body && 'error' in body ? body.error?.message : undefined;
-      // A hosting body-size limit can answer before our route does, without our JSON error.
-      const fallback = res.status === 413 ? 'That file is too large for the server to accept.' : `Upload failed (${res.status}).`;
-      return setStatus({ kind: 'error', text: message ?? fallback });
-    }
+    if (!res.ok) return setStatus({ kind: 'error', text: res.error });
 
+    const body = res.data;
     onSaved(body.diagnostics);
     setResult({ ...body, fileName: file.name });
     setPicked(null);

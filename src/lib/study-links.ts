@@ -1,7 +1,5 @@
 /** What a study-material link points at, worked out from the URL alone (no network calls). */
 
-export type StudyKind = 'video' | 'doc';
-
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
 /** The 11-character YouTube video id in a watch, short, embed, shorts or live link; null otherwise. */
@@ -20,10 +18,6 @@ export function youtubeId(input: string): string | null {
     else id = /^\/(?:embed|shorts|live|v)\/([^/?#]+)/.exec(url.pathname)?.[1] ?? null;
   }
   return id && YT_ID.test(id) ? id : null;
-}
-
-export function studyKind(url: string): StudyKind {
-  return youtubeId(url) ? 'video' : 'doc';
 }
 
 /** Where the link goes, in a word or two: "YouTube", "Google Drive", or the site's name. */

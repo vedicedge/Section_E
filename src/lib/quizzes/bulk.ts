@@ -110,3 +110,6 @@ export function parseBulkQuestions(input: string): BulkResult {
     errors,
   };
 }
+
+/** The server names a refused question by its place in the list ('questions.2.prompt: …'); people count from 1. */
+export const namingQuestion = (error: string) => error.replace(/^questions\.(\d+)[\w.]*: /, (_, i) => `Question ${Number(i) + 1}: `);

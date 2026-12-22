@@ -3,14 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
 import { api } from '@/lib/client-api';
+import { plural } from '@/lib/plural';
 import { formatDay } from '@/lib/time';
 import type { ReminderResult } from './shared';
 import styles from '../../admin.module.css';
 import css from './homework.module.css';
 
 type Status = { kind: 'ok' | 'error'; text: string } | null;
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function reminderMessage(r: ReminderResult): NonNullable<Status> {
   const day = formatDay(r.date);

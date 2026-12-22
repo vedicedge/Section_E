@@ -1,6 +1,6 @@
 import { clientIp, ok, route } from '@/lib/http';
 import { enforce } from '@/lib/rate-limit';
-import { getTimetable, getTimetableConfig } from '@/lib/timetable/service';
+import { getTimetable, getTimetableConfig, refreshTimetable } from '@/lib/timetable/service';
 
 /**
  * Re-download the official timetable now (link mode; rate-limited, concurrent requests share one
@@ -10,7 +10,7 @@ import { getTimetable, getTimetableConfig } from '@/lib/timetable/service';
 export const POST = route(async (req) => {
   await enforce(`tt-refresh:${clientIp(req)}`, 4, 60, 'The timetable was just refreshed.');
   const { mode } = await getTimetableConfig();
-  const state = await getTimetable({ force: mode === 'link' });
+  const state = await (mode === 'link' ? refreshTimetable() : getTimetable());
   return ok({
     status: state.status,
     mode: 'mode' in state ? state.mode : mode,

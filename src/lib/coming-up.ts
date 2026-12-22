@@ -1,4 +1,4 @@
-import { addDays, todayISO } from './time';
+import { addDays, clockOf, daysUntil, isoDate, todayISO } from './time';
 
 /** Pure helpers for the home page's "Coming up" list and exam countdown (no database here). */
 
@@ -63,10 +63,7 @@ export interface QuizLike {
 
 /** Calendar date of an instant in the app's time zone. */
 const dayOf = (iso: string) => todayISO(new Date(iso));
-const timeOf = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: process.env.NEXT_PUBLIC_APP_TIMEZONE || 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(
-    new Date(iso),
-  );
+const timeOf = (iso: string) => clockOf(new Date(iso));
 
 /**
  * Everything in the next `days` days, soonest first: admin dates, the student's unfinished
@@ -110,13 +107,6 @@ export function comingUp(
       a.date.localeCompare(b.date) || (a.time ?? '99:99').localeCompare(b.time ?? '99:99') || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.title.localeCompare(b.title),
   );
   return opts.limit ? items.slice(0, opts.limit) : items;
-}
-
-/** Whole days from `today` to `date` (0 = today). */
-export function daysUntil(date: string, today = todayISO()): number {
-  const [y1, m1, d1] = today.split('-').map(Number);
-  const [y2, m2, d2] = date.split('-').map(Number);
-  return Math.round((Date.UTC(y2!, m2! - 1, d2!) - Date.UTC(y1!, m1! - 1, d1!)) / 86_400_000);
 }
 
 export interface Countdown {
@@ -164,10 +154,7 @@ export function parseLooseDate(raw: string, today = todayISO()): string | null {
       y = candidate < addDays(today, -30) ? thisYear + 1 : thisYear;
     }
   }
-  if (!y || !m || !d || m > 12 || d > 31) return null;
-  const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  const check = new Date(`${iso}T00:00:00Z`);
-  return check.getUTCMonth() + 1 === m && check.getUTCDate() === d ? iso : null;
+  return y && m && d ? isoDate(y, m, d) : null;
 }
 
 /** "10:00", "2 pm", "2:30pm", "14.30" → 'HH:MM', or null. */

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { SessionList, type SessionView } from '@/components/SessionList';
 import { upcomingSchedule, nextSession } from '@/lib/schedule';
 import { seatsForStudent } from '@/lib/seating/repo';
@@ -11,18 +12,25 @@ interface Props {
   student: { rollNo: string; name: string } | null;
 }
 
+function Head({ from, day = 'Today', children }: { from: string; day?: string; children?: ReactNode }) {
+  return (
+    <div className={styles.head}>
+      <div>
+        <p className="eyebrow">From the {from} timetable</p>
+        <h2 id="today-title" className={styles.title}>
+          {day} <em>in</em> E
+        </h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 /** Anonymous visitor while the timetable comes from the restricted sheet (relay or upload). */
 function MembersOnly() {
   return (
     <>
-      <div className={styles.head}>
-        <div>
-          <p className="eyebrow">From the official timetable</p>
-          <h2 id="today-title" className={styles.title}>
-            Today <em>in</em> E
-          </h2>
-        </div>
-      </div>
+      <Head from="official" />
       <p className={styles.empty}>
         The timetable is shared with Section E only.{' '}
         <Link href="/register?next=/" className="link">
@@ -51,33 +59,7 @@ export async function TodayInE({ student }: Props) {
   const first = days[displayDayIndex(days, today, minutesNow())];
   const next = nextSession(days);
 
-  const header = (
-    <div className={styles.head}>
-      <div>
-        <p className="eyebrow">From the live timetable</p>
-        <h2 id="today-title" className={styles.title}>
-          {first && first.date === today ? (
-            <>
-              Today <em>in</em> E
-            </>
-          ) : first && first.date === addDays(today, 1) ? (
-            <>
-              Tomorrow <em>in</em> E
-            </>
-          ) : (
-            <>
-              Next <em>in</em> E
-            </>
-          )}
-        </h2>
-      </div>
-      <Link href="/timetable" className="arrow-link">
-        Full timetable <span aria-hidden>›</span>
-      </Link>
-    </div>
-  );
-
-  let schedule: React.ReactNode;
+  let schedule: ReactNode;
   if (state.status !== 'ok' && state.status !== 'stale') {
     const message =
       state.status === 'error'
@@ -129,7 +111,11 @@ export async function TodayInE({ student }: Props) {
 
   return (
     <>
-      {header}
+      <Head from="live" day={first?.date === today ? 'Today' : first?.date === addDays(today, 1) ? 'Tomorrow' : 'Next'}>
+        <Link href="/timetable" className="arrow-link">
+          Full timetable <span aria-hidden>›</span>
+        </Link>
+      </Head>
       {schedule}
     </>
   );
@@ -138,14 +124,7 @@ export async function TodayInE({ student }: Props) {
 export function TodaySkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading today’s classes">
-      <div className={styles.head}>
-        <div>
-          <p className="eyebrow">From the live timetable</p>
-          <h2 id="today-title" className={styles.title}>
-            Today <em>in</em> E
-          </h2>
-        </div>
-      </div>
+      <Head from="live" />
       <div style={{ display: 'grid', gap: 14, marginTop: 28 }}>
         {[0, 1, 2].map((i) => (
           <div key={i} className="skeleton" style={{ height: 64 }} />

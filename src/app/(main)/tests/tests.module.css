@@ -23,7 +23,7 @@
   color: var(--ink);
 }
 .emptyTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(38px, 5vw, 76px);
   line-height: 0.98;
@@ -46,7 +46,7 @@
   gap: clamp(40px, 6vw, 72px);
 }
 .groupTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(30px, 3vw, 44px);
   letter-spacing: -0.02em;
@@ -96,7 +96,7 @@
   color: var(--muted);
 }
 .cardTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 32px;
   line-height: 1.02;
@@ -124,7 +124,7 @@
 }
 .cardMeta dd {
   margin: 2px 0 0;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-size: 20px;
 }

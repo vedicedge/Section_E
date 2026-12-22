@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { api } from '@/lib/client-api';
-import { parseBulkQuestions } from '@/lib/quizzes/bulk';
+import { namingQuestion, parseBulkQuestions } from '@/lib/quizzes/bulk';
 import { fromLocalInput, toLocalInput, APP_TZ } from '@/lib/time';
 import styles from '../../admin.module.css';
 import ed from './editor.module.css';
@@ -129,12 +129,6 @@ export function QuizEditor({ initial, subjects, flash }: { initial: EditorInitia
     };
   }
 
-  function describeError(error: string, issues?: { path: (string | number)[] }[]) {
-    const path = issues?.[0]?.path;
-    if (path && path[0] === 'questions' && typeof path[1] === 'number') return `Question ${path[1] + 1}: ${error.replace(/^questions\.\d+(\.\w+)*: /, '')}`;
-    return error;
-  }
-
   async function save(publish?: boolean) {
     setBusy(true);
     setMessage(null);
@@ -142,7 +136,7 @@ export function QuizEditor({ initial, subjects, flash }: { initial: EditorInitia
     const res = initial.id ? await api<{ id: string }>(`/api/admin/quizzes/${initial.id}`, body, 'PUT') : await api<{ id: string }>('/api/admin/quizzes', body);
     if (!res.ok) {
       setBusy(false);
-      setMessage({ kind: 'error', text: describeError(res.error) });
+      setMessage({ kind: 'error', text: namingQuestion(res.error) });
       return;
     }
     const id = res.data.id;
@@ -342,7 +336,7 @@ export function QuizEditor({ initial, subjects, flash }: { initial: EditorInitia
               style={{ minHeight: 220, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 13 }}
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
-              aria-label="Questions to import" 
+              aria-label="Questions to import"
               placeholder={'1. Which ratio measures liquidity?\na) Debt-equity\nb) Current ratio *\nc) ROE\nd) EPS\nExplanation: Current assets ÷ current liabilities.\n\n2. ...'}
             />
             {bulk && (

@@ -7,7 +7,7 @@ import { formatDateTime, relativeTime } from '@/lib/time';
 import { LinkSource } from './LinkSource';
 import { RelaySetup } from './RelaySetup';
 import { UploadSource } from './UploadSource';
-import { copyKind, MODE_LABEL, StatusNote, type Diagnostics, type Mode, type SaveResult, type Status } from './shared';
+import { MODE_LABEL, StatusNote, type Diagnostics, type Mode, type SaveResult, type Status } from './shared';
 import styles from '../../admin.module.css';
 import css from './timetable-admin.module.css';
 
@@ -277,7 +277,7 @@ function LastSync({ d, now }: { d: Diagnostics; now: number }) {
               </dd>
             </div>
             <div>
-              <dt>{CONFIRMED[copyKind(c)]}</dt>
+              <dt>{CONFIRMED[c.kind]}</dt>
               <dd>
                 <time dateTime={c.checkedAt}>{formatDateTime(c.checkedAt)}</time>{' '}
                 <span className={styles.dim}>· {relativeTime(c.checkedAt, now)}</span>

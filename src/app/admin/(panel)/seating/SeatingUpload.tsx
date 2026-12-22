@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { api } from '@/lib/client-api';
 import styles from '../../admin.module.css';
 
 interface Preview {
@@ -12,12 +13,18 @@ interface Preview {
   warnings: string[];
 }
 
-export function SeatingUpload({ hasPlans }: { hasPlans: boolean }) {
+interface Imported {
+  imported: number;
+  removed: number;
+  addedStudents: number;
+}
+
+export function SeatingUpload() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState<'file' | 'url'>('file');
   const [url, setUrl] = useState('');
-  const [mode, setMode] = useState<'replace' | 'add'>(hasPlans ? 'replace' : 'replace');
+  const [mode, setMode] = useState<'replace' | 'add'>('replace');
   const [kind, setKind] = useState<'class' | 'exam'>('class');
   const [validFrom, setValidFrom] = useState('');
   const [validTo, setValidTo] = useState('');
@@ -44,26 +51,21 @@ export function SeatingUpload({ hasPlans }: { hasPlans: boolean }) {
   async function send(commit: boolean) {
     setBusy(true);
     setMessage(null);
-    try {
-      const res = await fetch('/api/admin/seating', { method: 'POST', body: form(commit) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error?.message ?? 'Upload failed.');
-      setPreview(data.preview);
-      if (!commit) setSelected(data.preview.plans.map((p: Preview['plans'][number]) => p.sheetName));
-      if (commit) {
-        setMessage({
-          kind: 'ok',
-          text: `Imported ${data.result.imported} plan(s)${data.result.removed ? `, replaced ${data.result.removed}` : ''}; ${data.result.addedStudents} new student(s) added to the roster.`,
-        });
-        setPreview(null);
-        if (fileRef.current) fileRef.current.value = '';
-        router.refresh();
-      }
-    } catch (e) {
-      setMessage({ kind: 'error', text: (e as Error).message });
-    } finally {
-      setBusy(false);
+    const res = await api<{ preview: Preview; result?: Imported }>('/api/admin/seating', form(commit));
+    setBusy(false);
+    if (!res.ok) return setMessage({ kind: 'error', text: res.error });
+    const { preview: read, result } = res.data;
+    if (!result) {
+      setPreview(read);
+      return setSelected(read.plans.map((p) => p.sheetName));
     }
+    setMessage({
+      kind: 'ok',
+      text: `Imported ${result.imported} plan(s)${result.removed ? `, replaced ${result.removed}` : ''}; ${result.addedStudents} new student(s) added to the roster.`,
+    });
+    setPreview(null);
+    if (fileRef.current) fileRef.current.value = '';
+    router.refresh();
   }
 
   return (

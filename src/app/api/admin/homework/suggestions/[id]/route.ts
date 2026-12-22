@@ -1,12 +1,9 @@
 import { z } from 'zod';
-import { ok, readJson, requireAdmin, route } from '@/lib/http';
+import { ok, readJson, requireAdmin, route, type IdContext } from '@/lib/http';
 import { claimSuggestion, linkSuggestion, releaseSuggestion } from '@/lib/homework/inbox';
 import { createHomework } from '@/lib/homework/repo';
 import { homeworkItemSchema } from '@/lib/homework/schema';
-import { notifyNewHomework } from '@/lib/notify';
-import type { SendResult } from '@/lib/push';
-
-type Ctx = { params: Promise<{ id: string }> };
+import { tryNotifyNewHomework } from '@/lib/notify';
 
 export const maxDuration = 60;
 
@@ -16,7 +13,7 @@ const body = z.discriminatedUnion('action', [
 ]);
 
 /** Adds a suggested deadline to Homework (as edited by the admin), or dismisses it. */
-export const POST = route<Ctx>(async (req, { params }) => {
+export const POST = route<IdContext>(async (req, { params }) => {
   await requireAdmin();
   const { id } = await params;
   const input = await readJson(req, body);
@@ -37,15 +34,6 @@ export const POST = route<Ctx>(async (req, { params }) => {
   }
   await linkSuggestion(id, created[0]!.id);
 
-  let notified: SendResult | null = null;
-  let notifyError: string | null = null;
-  if (input.notify) {
-    try {
-      notified = await notifyNewHomework(created);
-    } catch (err) {
-      console.error('[section-e] new-homework notification failed', err);
-      notifyError = 'The homework was added, but the notification could not be sent.';
-    }
-  }
-  return ok({ created, notified, notifyError });
+  const sent = input.notify ? await tryNotifyNewHomework(created, 'The homework was added, but the notification could not be sent.') : { notified: null, notifyError: null };
+  return ok({ created, ...sent });
 });

@@ -104,20 +104,25 @@ export async function existingGroupNames(subject: string, title: string): Promis
 export async function setGroupTopics(subject: string, title: string, topics: { name: string; topic: string }[]) {
   const setId = await findSetId(subject, title);
   if (!setId) throw new HttpError(404, `There is no “${subject} · ${title}” list yet. Upload the groups with roll numbers first.`, 'no_set');
-  let matched = 0;
-  for (const t of topics) {
-    const rows = await query<{ roll_no: string }>(
-      'UPDATE group_members SET topic = $3 WHERE set_id = $1 AND lower(group_name) = lower($2) RETURNING roll_no',
-      [setId, t.name, t.topic],
-    );
-    if (rows.length) matched++;
-  }
+  const byName = new Map(topics.map((t) => [t.name.toLowerCase(), t.topic]));
+  const updated = await query<{ name: string }>(
+    `UPDATE group_members m SET topic = t.topic FROM unnest($2::text[], $3::text[]) AS t(name, topic)
+      WHERE m.set_id = $1 AND lower(m.group_name) = t.name RETURNING t.name`,
+    [setId, [...byName.keys()], [...byName.values()]],
+  );
+  const matched = new Set(updated.map((r) => r.name)).size;
   await query('UPDATE group_sets SET updated_at = now() WHERE id = $1', [setId]);
   return { matched };
 }
 
 export async function deleteGroupSet(id: string) {
   await query('DELETE FROM group_sets WHERE id = $1', [id]);
+}
+
+/** In how many subject lists the student has a group. */
+export async function countMyGroups(rollNo: string): Promise<number> {
+  const row = await queryOne<{ n: number }>('SELECT count(DISTINCT set_id)::int AS n FROM group_members WHERE roll_no = $1', [rollNo]);
+  return Number(row?.n ?? 0);
 }
 
 /** The signed-in student's groups, one per subject list they appear in, with their group-mates. */

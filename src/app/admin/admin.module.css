@@ -23,7 +23,7 @@
   color: var(--ink);
 }
 .loginTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 44px;
   line-height: 1;
@@ -54,7 +54,7 @@
   font-size: 28px;
 }
 .navBrand em {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
 }
 .navBadge {
@@ -115,7 +115,7 @@
   margin-bottom: 28px;
 }
 .title {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(38px, 4vw, 56px);
   line-height: 1;
@@ -152,7 +152,7 @@ a.card:hover {
   color: var(--muted);
 }
 .cardValue {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 48px;
   line-height: 1;
@@ -172,7 +172,7 @@ a.card:hover {
   gap: 16px;
 }
 .panelTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 28px;
   line-height: 1.05;
@@ -266,7 +266,7 @@ a.card:hover {
 }
 .emptyBox strong {
   display: block;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 30px;
   color: var(--ink);

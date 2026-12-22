@@ -3,7 +3,7 @@ import { query, queryOne } from './db';
 import { sha256 } from './crypto';
 import { addDays, todayISO } from './time';
 import { pushConfigured, sendPush, subscribedRolls, type SendResult } from './push';
-import { doneIds, homeworkDueOn, type HomeworkView } from './homework/repo';
+import { doneByStudent, homeworkDueOn, type HomeworkView } from './homework/repo';
 import { newHomeworkPayload, reminderPayload } from './homework/messages';
 
 /** Homework notifications: the evening-before reminder and the "new homework" ping. */
@@ -60,12 +60,20 @@ export async function sendDueReminders(opts: { date?: string; force?: boolean } 
     }
 
     const total: SendResult = { sent: 0, failed: 0, removed: 0 };
+    const done = await doneByStudent(due.map((h) => h.id));
+    // Students with the same tasks left get the same message, so they are sent it together.
+    const groups = new Map<string, { pending: HomeworkView[]; rolls: string[] }>();
     for (const roll of rolls) {
-      const done = await doneIds(roll);
-      const pending = due.filter((h) => !done.has(h.id));
+      const pending = due.filter((h) => !done.get(roll)?.has(h.id));
       if (!pending.length) continue;
-      const res = await sendPush([roll], reminderPayload(pending, date));
-      students++;
+      const key = pending.map((h) => h.id).join();
+      const group = groups.get(key) ?? { pending, rolls: [] };
+      group.rolls.push(roll);
+      groups.set(key, group);
+    }
+    for (const { pending, rolls: together } of groups.values()) {
+      const res = await sendPush(together, reminderPayload(pending, date));
+      students += together.length;
       total.sent += res.sent;
       total.failed += res.failed;
       total.removed += res.removed;
@@ -89,6 +97,16 @@ export async function notifyNewHomework(items: HomeworkView[]): Promise<SendResu
   });
   await record(key, res.sent, `${items.length} item(s)`);
   return res;
+}
+
+/** The same for homework that has just been saved: a push outage is reported, never thrown, so the admin's work isn't lost. */
+export async function tryNotifyNewHomework(items: HomeworkView[], failed: string): Promise<{ notified: SendResult | null; notifyError: string | null }> {
+  try {
+    return { notified: await notifyNewHomework(items), notifyError: null };
+  } catch (err) {
+    console.error('[section-e] new-homework notification failed', err);
+    return { notified: null, notifyError: failed };
+  }
 }
 
 export async function lastReminder(): Promise<{ key: string; sentAt: string; recipients: number } | null> {

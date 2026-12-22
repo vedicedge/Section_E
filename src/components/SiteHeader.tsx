@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { cache } from 'react';
 import { getStudent } from '@/lib/session';
 import { isAttendanceEnabled } from '@/lib/attendance/repo';
 import { alertCount } from '@/lib/alerts-data';
@@ -11,11 +10,6 @@ import { NavLinks } from './NavLinks';
 import { ThemeToggle } from './ThemeToggle';
 import { navLinks } from './nav';
 import styles from './SiteHeader.module.css';
-
-/** The timetable switch, read once per request (the header, footer and landing page all ask). */
-export const timetableEnabled = cache(isTimetableEnabled);
-/** The Attendance tab switch, read once per request (header, footer and landing page). Never throws. */
-export const attendanceEnabled = cache(isAttendanceEnabled);
 
 async function alertsFor(rollNo: string): Promise<number> {
   try {
@@ -29,7 +23,7 @@ async function alertsFor(rollNo: string): Promise<number> {
 
 /** The translucent bar on every student page: logo · page links · theme · account (menu on phones). */
 export async function SiteHeader() {
-  const [student, timetable, attendance] = await Promise.all([getStudent(), timetableEnabled(), attendanceEnabled()]);
+  const [student, timetable, attendance] = await Promise.all([getStudent(), isTimetableEnabled(), isAttendanceEnabled()]);
   const alerts = student ? await alertsFor(student.rollNo) : 0;
   const links = navLinks(timetable, attendance);
   return (

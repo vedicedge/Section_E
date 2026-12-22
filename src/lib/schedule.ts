@@ -1,8 +1,9 @@
 import 'server-only';
 import { getTimetable, type TimetableState } from './timetable/service';
 import type { Session } from './timetable/parse';
-import { matchSubject } from './timetable/match';
-import { activePlanSummaries, planStatus, type PlanRecord } from './seating/repo';
+import { matchSubject, type SubjectRef } from './timetable/match';
+import { activePlanSummaries, planStatus, type PlanSummary } from './seating/repo';
+import type { DueContext } from './homework/due';
 import { addDays, minutesNow, todayISO, toMinutes, weekdayOf } from './time';
 
 export interface DaySchedule {
@@ -17,16 +18,33 @@ export function sessionsOn(sessions: Session[], date: string): Session[] {
 }
 
 /** The seating plan a session belongs to on `date`: an exam plan for exams, else its class plan. */
-export function pickPlan(session: Session, plans: PlanRecord[], date: string): PlanRecord | null {
+export function pickPlan(session: Session, plans: PlanSummary[], date: string): PlanSummary | null {
   const valid = plans.filter((p) => planStatus(p, date) === 'current');
   const exam = session.status === 'exam' ? matchSubject(session.text, valid.filter((p) => p.kind === 'exam')) : null;
   return exam ?? matchSubject(session.text, valid.filter((p) => p.kind === 'class')) ?? matchSubject(session.text, valid);
 }
 
+/**
+ * The timetable with each class matched to one of `subjects`, for finding a subject's next class.
+ * Null when the timetable is off, unavailable, or its layout couldn't be read.
+ */
+export async function classContext(subjects: SubjectRef[]): Promise<DueContext | null> {
+  const state = await getTimetable().catch(() => null);
+  if (!state || (state.status !== 'ok' && state.status !== 'stale') || !state.data.detection.ok) return null;
+  const codes = new Map<string, string | null>();
+  return {
+    sessions: state.data.sessions,
+    subjectOf: (s) => {
+      let code = codes.get(s.id);
+      if (code === undefined) codes.set(s.id, (code = matchSubject(s.text, subjects)?.code ?? null));
+      return code;
+    },
+  };
+}
+
 export async function upcomingSchedule(days = 7): Promise<{ state: TimetableState; days: DaySchedule[] }> {
-  const state = await getTimetable();
+  const [state, plans] = await Promise.all([getTimetable(), activePlanSummaries()]);
   if ((state.status !== 'ok' && state.status !== 'stale') || !state.data.detection.ok) return { state, days: [] };
-  const plans = await activePlanSummaries();
   const today = todayISO();
   const out: DaySchedule[] = [];
   for (let i = 0; i < days; i++) {

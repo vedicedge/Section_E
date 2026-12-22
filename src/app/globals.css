@@ -9,7 +9,6 @@
 
 :root {
   --vermilion: #f0360f;
-  --vermilion-deep: #d22c08;
   --ink-on-red: #110c0a;
   --bone: #fff6ee;
 
@@ -31,8 +30,6 @@
   --accent-soft: rgb(240 54 15 / 0.22);
   --accent-ring: rgb(240 54 15 / 0.55);
   --on-accent: #110c0a;
-  --hl: rgb(240 54 15 / 0.28);
-  --heart-off: #5a4c43;
   --seat: #4a3e36;
   --bar: rgb(17 12 10 / 0.78);
   --bar-line: rgb(242 233 223 / 0.1);
@@ -43,9 +40,6 @@
 
   --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', 'Inter', 'Helvetica Neue', Arial, sans-serif;
   --display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter Variable', 'Inter', 'Helvetica Neue', Arial, sans-serif;
-  /* The old editorial serif and script are retired; anything still asking for them gets the display face. */
-  --serif: var(--display);
-  --script: var(--display);
 
   --gutter: clamp(16px, 3.6vw, 40px);
   --max: 1080px;
@@ -79,8 +73,6 @@
   --accent: #b8290a;
   --accent-soft: rgb(224 51 12 / 0.16);
   --accent-ring: rgb(224 51 12 / 0.45);
-  --hl: #f8d5c8;
-  --heart-off: #bfb0a2;
   --seat: #d9cdbf;
   --bar: rgb(243 236 226 / 0.8);
   --bar-line: rgb(26 19 16 / 0.1);

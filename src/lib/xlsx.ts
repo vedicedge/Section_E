@@ -1,6 +1,7 @@
 import 'server-only';
 import ExcelJS from 'exceljs';
 import type { Grid, GridCell } from './grid';
+import { MONTHS } from './time';
 
 const MAX_ROWS = 600;
 const MAX_COLS = 80;
@@ -15,8 +16,6 @@ function argbToHex(argb: unknown): string | undefined {
 function pad(n: number) {
   return String(n).padStart(2, '0');
 }
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Excel datetimes carry no zone; ExcelJS materialises them as UTC, so read them back with getUTC*. */
 function fromExcelDate(d: Date): Pick<GridCell, 't' | 'v' | 'text'> {

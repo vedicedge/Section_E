@@ -1,18 +1,20 @@
 import Link from 'next/link';
 import { Suspense, type CSSProperties } from 'react';
-import { SiteHeader, timetableEnabled } from '@/components/SiteHeader';
+import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { BreakNotice } from '@/components/BreakNotice';
 import { BreakPage } from '@/components/BreakPage';
 import { breakForVisitor } from '@/lib/term-break-data';
 import { query } from '@/lib/db';
 import { getStudent } from '@/lib/session';
-import { heroHearts } from '@/lib/attendance/repo';
+import { heroHearts, isAttendanceEnabled } from '@/lib/attendance/repo';
 import { countLiveQuizzes } from '@/lib/quizzes/repo';
 import { openHomeworkCount } from '@/lib/homework/repo';
 import { countStudyMaterials } from '@/lib/study';
-import { myGroups } from '@/lib/groups/repo';
+import { countMyGroups } from '@/lib/groups/repo';
+import { isTimetableEnabled } from '@/lib/timetable/service';
 import { Reveal } from '@/components/Reveal';
+import { plural } from '@/lib/plural';
 import { pushConfigured } from '@/lib/push';
 import { ReminderPrompt } from '@/components/ReminderPrompt';
 import { AlertsCard } from './AlertsCard';
@@ -36,7 +38,6 @@ async function stats() {
 }
 
 const HOW_MANY = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function Chevron() {
   return (
@@ -128,18 +129,22 @@ interface Tool {
 }
 
 export default async function Home() {
-  const closed = await breakForVisitor();
-  if (closed) return <BreakPage info={closed} now={Date.now()} />;
   const studentLoad = getStudent();
-  const [s, student, timetable, h, studyCount, groupCount] = await Promise.all([
+  const load = Promise.all([
     stats(),
     studentLoad,
-    timetableEnabled(),
-    studentLoad.then((st) => heroHearts(st?.rollNo ?? null)),
+    isTimetableEnabled(),
+    // The attendance rule is read along with the student, not after.
+    Promise.all([studentLoad, isAttendanceEnabled()]).then(([st]) => heroHearts(st?.rollNo ?? null)),
     countStudyMaterials(),
     // A count is not worth failing the landing page over.
-    studentLoad.then((st) => (st ? myGroups(st.rollNo).then((g) => g.length) : 0)).catch(() => 0),
+    studentLoad.then((st) => (st ? countMyGroups(st.rollNo) : 0)).catch(() => 0),
   ]);
+  // Everything is read while the break is checked. The break page needs none of it, so it still opens if a read fails.
+  load.catch(() => {});
+  const closed = await breakForVisitor();
+  if (closed) return <BreakPage info={closed} now={Date.now()} />;
+  const [s, student, timetable, h, studyCount, groupCount] = await load;
   const first = student?.name.split(' ')[0];
 
   const tools: Tool[] = [
@@ -148,7 +153,7 @@ export default async function Home() {
       href: '/seat',
       title: 'My seat',
       body: 'Your seat for every subject, on a map of the room. Only you see it, and the map shows seats, never names.',
-      stat: s.subjects ? plural(s.subjects, 'subject', 'subjects') : null,
+      stat: s.subjects ? plural(s.subjects, 'subject') : null,
       wide: true,
     },
     {
@@ -185,21 +190,21 @@ export default async function Home() {
       href: '/tests',
       title: 'OLT mock tests',
       body: 'Timed MCQ practice before the real OLT, with your score as soon as you finish.',
-      stat: s.live ? plural(s.live, 'live now', 'live now') : null,
+      stat: s.live ? `${s.live} live now` : null,
     },
     {
       key: 'study',
       href: '/study',
       title: 'Study material',
       body: 'Notes and videos shared for the section, sorted by subject.',
-      stat: studyCount ? plural(studyCount, 'item', 'items') : null,
+      stat: studyCount ? plural(studyCount, 'item') : null,
     },
     {
       key: 'groups',
       href: '/groups',
       title: 'My groups',
       body: 'Your group in each subject and who’s in it with you. Only you see yours.',
-      stat: groupCount ? plural(groupCount, 'subject', 'subjects') : null,
+      stat: groupCount ? plural(groupCount, 'subject') : null,
     },
   ];
   const things = HOW_MANY[tools.length] ?? String(tools.length);
@@ -327,9 +332,9 @@ export default async function Home() {
             </div>
             <nav aria-label="Features">
               <ol className={styles.story} data-story="list">
-                {tools.map((t, i) => {
-                  const inner = (
-                    <>
+                {tools.map((t, i) => (
+                  <li key={t.href} className={styles.storyItem} data-story="item" style={{ '--tl': `--tool${i + 1}` } as CSSProperties}>
+                    <Link href={t.href} className={`${styles.tool} ${styles.storyCard}`}>
                       <div className={styles.toolText}>
                         <span className={styles.toolIcon}>{ICONS[t.key]}</span>
                         <h3 className={styles.toolTitle}>{t.title}</h3>
@@ -342,23 +347,9 @@ export default async function Home() {
                         </span>
                       </div>
                       {t.wide && <MiniRoom />}
-                    </>
-                  );
-                  const cls = `${styles.tool} ${styles.storyCard}`;
-                  return (
-                    <li key={t.href} className={styles.storyItem} data-story="item" style={{ '--tl': `--tool${i + 1}` } as CSSProperties}>
-                      {t.href.startsWith('https://') ? (
-                        <a href={t.href} className={cls} target="_blank" rel="noopener noreferrer">
-                          {inner}
-                        </a>
-                      ) : (
-                        <Link href={t.href} className={cls}>
-                          {inner}
-                        </Link>
-                      )}
-                    </li>
-                  );
-                })}
+                    </Link>
+                  </li>
+                ))}
               </ol>
             </nav>
           </div>

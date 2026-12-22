@@ -5,6 +5,7 @@ import { useId, useState, useTransition } from 'react';
 import { api } from '@/lib/client-api';
 import type { DueMode } from '@/lib/homework/due';
 import { subjectKey } from '@/lib/names';
+import { plural } from '@/lib/plural';
 import { addDays, formatClock, formatDay } from '@/lib/time';
 import { LIMITS, type BoardSubject, type PostResult } from './shared';
 import styles from '../../admin.module.css';
@@ -36,7 +37,6 @@ function omit<T>(obj: Record<string, T>, keys: string[]): Record<string, T> {
   return next;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const whenLabel = (next: NonNullable<Next>) => `${formatDay(next.date)}${next.time ? `, ${formatClock(next.time)}` : ''}`;
 
 function postedMessage(data: PostResult, notified: boolean): string {

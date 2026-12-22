@@ -1,17 +1,16 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { requireAdminPage } from '@/lib/admin-guard';
 import { env } from '@/lib/env';
 import { isClassHappening, nextClassOf, type DueContext } from '@/lib/homework/due';
 import { publicOrigin } from '@/lib/http';
 import { guessSubject } from '@/lib/homework/email';
 import { inboxStatus, pendingSuggestions } from '@/lib/homework/inbox';
 import { whatsappText } from '@/lib/homework/messages';
-import { homeworkDueOn, homeworkForAdmin, homeworkSubjects, loadDueContext, type SubjectOption } from '@/lib/homework/repo';
+import { homeworkForAdmin, homeworkSubjects, loadDueContext, type SubjectOption } from '@/lib/homework/repo';
 import { subjectKey } from '@/lib/names';
 import { lastReminder } from '@/lib/notify';
 import { pushConfigured, subscriptionStats } from '@/lib/push';
-import { isAdmin } from '@/lib/session';
 import { rosterSize } from '@/lib/students';
 import { addDays, formatDateTime, todayISO, toMinutes, weekdayOf } from '@/lib/time';
 import { HomeworkBoard } from './HomeworkBoard';
@@ -60,24 +59,24 @@ async function siteUrl(): Promise<string | null> {
 
 export default async function AdminHomework({ searchParams }: Props) {
   // The panel layout isn't re-run on client navigation, so guard the data here too.
-  if (!(await isAdmin())) redirect('/admin/login');
+  await requireAdminPage();
   const today = todayISO();
   const givenOn = pickDate((await searchParams).date, today);
   const tomorrow = addDays(today, 1);
 
-  const [subjects, ctx, items, roster, stats, last, dueTomorrow, url, pending, inbox] = await Promise.all([
+  const [subjects, ctx, items, roster, stats, last, url, pending, inbox] = await Promise.all([
     homeworkSubjects(),
     loadDueContext(),
     homeworkForAdmin(),
     rosterSize(),
     subscriptionStats(),
     lastReminder(),
-    homeworkDueOn(tomorrow),
     siteUrl(),
     pendingSuggestions(),
     inboxStatus(),
   ]);
   const open = items.filter((i) => i.bucket !== 'past').length;
+  const dueTomorrow = items.filter((i) => i.due.date === tomorrow);
   const configured = pushConfigured();
   const suggestions = pending.map((s) => ({ ...s, guess: guessSubject(s, subjects, ctx)?.code ?? null }));
 

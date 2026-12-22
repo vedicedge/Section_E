@@ -1,6 +1,7 @@
 import 'server-only';
+import type { PlacementLike } from '../coming-up';
 import { newId } from '../crypto';
-import { query, queryOne, transaction } from '../db';
+import { query, queryOne, transaction, type Queryable } from '../db';
 import { HttpError } from '../http';
 import { looksLikeXlsx, readWorkbook } from '../xlsx';
 import { attendeeRolls, parsePlacementEmail, rollsInText } from './parse';
@@ -31,7 +32,7 @@ export type PlacementView = {
   endTime: string | null;
   venue: string | null;
   notes: string;
-  status: 'pending' | 'approved' | 'dismissed' | 'skipped';
+  status: PlacementStatus;
   replacesId: string | null;
   inviteSentAt: string | null;
   createdAt: string;
@@ -88,6 +89,9 @@ async function rollsFromAttachments(attachments: PlacementEmail['attachments']):
   return { rolls: [...found], readable, unreadable };
 }
 
+const addAttendees = (tx: Queryable, eventId: string, rolls: string[]) =>
+  tx.query('INSERT INTO placement_attendees (event_id, roll_no) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING', [eventId, rolls]);
+
 /**
  * Stores each new email once (by its id). An email whose list has no Section E students is kept as
  * 'skipped' so it is not looked at again; the rest wait as 'pending' for the admin.
@@ -124,9 +128,7 @@ export async function ingestPlacementEmails(emails: PlacementEmail[]): Promise<{
         [id, details.company ?? '', details.title, details.date, details.time, details.venue, notes.join('\n'), email.id, email.threadUrl, replacesId, status],
       );
       if (!res.rows.length) return false;
-      for (const roll of rolls) {
-        await tx.query('INSERT INTO placement_attendees (event_id, roll_no) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, roll]);
-      }
+      await addAttendees(tx, id, rolls);
       return true;
     });
     if (!inserted) continue;
@@ -258,17 +260,15 @@ export async function replaceAttendees(id: string, text: string): Promise<number
     if (!cur) throw new HttpError(404, 'That PPT no longer exists.', 'not_found');
     if (cur.status !== 'pending') throw new HttpError(409, 'This PPT has already been handled.', 'conflict');
     await tx.query('DELETE FROM placement_attendees WHERE event_id = $1', [id]);
-    for (const roll of rolls) await tx.query('INSERT INTO placement_attendees (event_id, roll_no) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, roll]);
+    await addAttendees(tx, id, rolls);
   });
   return rolls.length;
 }
 
-export type PlacementLike = { id: string; title: string; date: string; time: string; venue: string | null; notes: string; endTime?: string | null };
-
 /** Approved PPTs from today on that this student is listed for. */
 export async function placementsFor(rollNo: string, today: string): Promise<PlacementLike[]> {
-  return query<PlacementLike & { company: string }>(
-    `SELECT e.id, e.company, e.title, e.on_date::text AS date, e.at_time AS time, e.end_time AS "endTime", e.venue, e.notes
+  return query<PlacementLike>(
+    `SELECT e.id, e.title, e.on_date::text AS date, e.at_time AS time, e.end_time AS "endTime", e.venue, e.notes
        FROM placement_events e JOIN placement_attendees a ON a.event_id = e.id
       WHERE e.status = 'approved' AND a.roll_no = $1 AND e.on_date >= $2::date
       ORDER BY e.on_date, e.at_time`,
@@ -294,29 +294,37 @@ export async function inviteTasks(now: Date): Promise<InviteTask[]> {
       RETURNING id, title, on_date::text AS date, at_time AS time, end_time, venue, notes, replaces_id`,
     [now.toISOString(), new Date(now.getTime() - CLAIM_MS).toISOString()],
   );
+  if (!claimed.length) return [];
+  const [replaced, invitees] = await Promise.all([
+    query<{ id: string; calendar_event_id: string | null; invite_sent_at: Date | null }>(
+      'SELECT id, calendar_event_id, invite_sent_at FROM placement_events WHERE id = ANY($1::text[])',
+      [claimed.map((e) => e.replaces_id).filter(Boolean)],
+    ),
+    // Everyone listed who has an address, except those already invited to the PPT this one replaces.
+    query<{ event_id: string; email: string }>(
+      `SELECT a.event_id, s.email
+         FROM placement_attendees a
+         JOIN placement_events e ON e.id = a.event_id
+         JOIN students s ON s.roll_no = a.roll_no
+        WHERE a.event_id = ANY($1::text[]) AND s.active AND s.email IS NOT NULL AND s.email <> ''
+          AND NOT EXISTS (
+            SELECT 1 FROM placement_events oe JOIN placement_attendees oa ON oa.event_id = oe.id
+             WHERE oe.id = e.replaces_id AND oe.invite_sent_at IS NOT NULL AND oa.roll_no = a.roll_no)
+        ORDER BY s.email`,
+      [claimed.map((e) => e.id)],
+    ),
+  ]);
   const tasks: InviteTask[] = [];
+  const invited: string[] = [];
+  const waiting: string[] = [];
   for (const e of claimed) {
-    const old = e.replaces_id
-      ? await queryOne<{ calendar_event_id: string | null; invite_sent_at: Date | null }>('SELECT calendar_event_id, invite_sent_at FROM placement_events WHERE id = $1', [e.replaces_id])
-      : null;
-    const guests = (
-      await query<{ email: string }>(
-        `SELECT s.email FROM placement_attendees a JOIN students s ON s.roll_no = a.roll_no
-          WHERE a.event_id = $1 AND s.active AND s.email IS NOT NULL AND s.email <> ''
-            AND a.roll_no NOT IN (
-              SELECT oa.roll_no FROM placement_attendees oa
-                JOIN placement_events oe ON oe.id = oa.event_id
-               WHERE oe.id = $2 AND oe.invite_sent_at IS NOT NULL)
-          ORDER BY s.email`,
-        [e.id, e.replaces_id],
-      )
-    ).map((g) => g.email);
+    const old = replaced.find((r) => r.id === e.replaces_id);
+    const guests = invitees.filter((i) => i.event_id === e.id).map((i) => i.email);
     const updateCalendarEventId = old?.calendar_event_id ?? null;
     if (!guests.length && !updateCalendarEventId) {
       // Everyone listed was already invited to the PPT this one replaces: nothing for the script to do.
       // Otherwise nobody has an address yet: release the claim so the next check-in looks again.
-      if (old?.invite_sent_at) await query('UPDATE placement_events SET invite_sent_at = $2 WHERE id = $1', [e.id, now.toISOString()]);
-      else await query('UPDATE placement_events SET invite_claimed_at = NULL WHERE id = $1', [e.id]);
+      (old?.invite_sent_at ? invited : waiting).push(e.id);
       continue;
     }
     tasks.push({
@@ -331,6 +339,8 @@ export async function inviteTasks(now: Date): Promise<InviteTask[]> {
       replacesEventId: e.replaces_id,
     });
   }
+  if (invited.length) await query('UPDATE placement_events SET invite_sent_at = $2 WHERE id = ANY($1::text[])', [invited, now.toISOString()]);
+  if (waiting.length) await query('UPDATE placement_events SET invite_claimed_at = NULL WHERE id = ANY($1::text[])', [waiting]);
   return tasks;
 }
 

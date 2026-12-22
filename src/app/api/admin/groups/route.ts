@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HttpError, ok, requireAdmin, route } from '@/lib/http';
+import { HttpError, ok, requireAdmin, route, textFields } from '@/lib/http';
 import { readWorkbook, looksLikeXlsx } from '@/lib/xlsx';
 import { parseGroups, rowsFromText } from '@/lib/groups/parse';
 import { existingGroupNames, rosterNames, saveGroupSet, setGroupTopics } from '@/lib/groups/repo';
@@ -20,7 +20,7 @@ const options = z.object({
 export const POST = route(async (req) => {
   await requireAdmin();
   const form = await req.formData();
-  const opts = options.parse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string')));
+  const opts = options.parse(textFields(form));
 
   let rows: string[][];
   let sourceName = 'pasted list';

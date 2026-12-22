@@ -3,7 +3,7 @@ import { newId, safeEqual, sha256 } from '../crypto';
 import { query, queryOne } from '../db';
 import { HttpError } from '../http';
 import { cleanName } from '../names';
-import { getSetting, setSetting } from '../settings';
+import { getSetting, patchSetting } from '../settings';
 import { todayISO } from '../time';
 import { suggestFromEmail } from './email';
 
@@ -77,7 +77,7 @@ function toSuggestion(r: SuggestionRow): Suggestion {
   };
 }
 
-async function readSetting(): Promise<InboxSetting> {
+async function readInbox(): Promise<InboxSetting> {
   const saved = await getSetting<Partial<InboxSetting>>(SETTING_KEY);
   return { keyHash: saved?.keyHash ?? null, lastCheckIn: saved?.lastCheckIn ?? null, lastAdded: saved?.lastAdded ?? 0 };
 }
@@ -87,22 +87,20 @@ async function readSetting(): Promise<InboxSetting> {
 /** Creates a new inbox key (the old one stops working), stores only its hash, and returns it once. */
 export async function rotateInboxKey(): Promise<string> {
   const key = `hw_${crypto.randomUUID().replace(/-/g, '')}${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
-  await setSetting(SETTING_KEY, { ...(await readSetting()), keyHash: sha256(key), lastCheckIn: null, lastAdded: 0 });
+  await patchSetting(SETTING_KEY, { keyHash: sha256(key), lastCheckIn: null, lastAdded: 0 });
   return key;
 }
 
 export async function verifyInboxKey(presented: string | null): Promise<boolean> {
   if (!presented) return false;
-  const { keyHash } = await readSetting();
+  const { keyHash } = await readInbox();
   return Boolean(keyHash && safeEqual(sha256(presented), keyHash));
 }
 
 export async function inboxStatus() {
-  const s = await readSetting();
+  const s = await readInbox();
   return { hasKey: Boolean(s.keyHash), lastCheckIn: s.lastCheckIn, lastAdded: s.lastAdded, quietHours: INBOX_QUIET_MS / 3600_000 };
 }
-
-export type InboxStatus = Awaited<ReturnType<typeof inboxStatus>>;
 
 /* --------------------------------------------------------------- ingest */
 
@@ -138,8 +136,7 @@ export async function ingestEmails(emails: InboxEmail[]): Promise<{ added: numbe
     );
     added += rows.length;
   }
-  const setting = await readSetting();
-  await setSetting(SETTING_KEY, { ...setting, lastCheckIn: new Date().toISOString(), lastAdded: added });
+  await patchSetting(SETTING_KEY, { lastCheckIn: new Date().toISOString(), lastAdded: added });
   return { added, skipped: emails.length - added };
 }
 

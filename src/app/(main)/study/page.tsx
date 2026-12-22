@@ -23,7 +23,7 @@ function Item({ m }: { m: StudyMaterial }) {
   const meta = `${studySource(m.url)} · added ${formatDay(todayISO(new Date(m.addedAt)))}`;
   return (
     <li>
-      <a href={m.url} target="_blank" rel="noopener noreferrer" className={`${styles.item} ${video ? styles.video : ''}`}>
+      <a href={m.url} target="_blank" rel="noopener noreferrer" className={styles.item}>
         {video ? (
           <span className={styles.thumb}>
             {/* A still from YouTube, not an embedded player: nothing loads from YouTube until the student taps. */}

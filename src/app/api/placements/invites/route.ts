@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { sha256 } from '@/lib/crypto';
-import { HttpError, ok, readJson, route } from '@/lib/http';
+import { bearerKey, HttpError, ok, readJson, route } from '@/lib/http';
 import { enforce } from '@/lib/rate-limit';
 import { verifyInboxKey } from '@/lib/homework/inbox';
 import { confirmCancel, confirmInvite } from '@/lib/placements/repo';
@@ -18,7 +18,7 @@ const body = z.union([
  * again), and with `cancelled: true` after deleting the event of a withdrawn PPT.
  */
 export const POST = route(async (req) => {
-  const key = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1] ?? null;
+  const key = bearerKey(req);
   if (!(await verifyInboxKey(key))) {
     throw new HttpError(401, 'Unknown inbox key.', 'unauthorized');
   }

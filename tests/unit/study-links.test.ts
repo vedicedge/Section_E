@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { studyKind, studySource, youtubeId } from '@/lib/study-links';
+import { studySource, youtubeId } from '@/lib/study-links';
 
 describe('study material links', () => {
   it('finds the video id in every common YouTube link shape', () => {
@@ -13,7 +13,6 @@ describe('study material links', () => {
       'https://www.youtube.com/live/L48uKyFLrMs?feature=share',
     ]) {
       expect(youtubeId(url), url).toBe('L48uKyFLrMs');
-      expect(studyKind(url)).toBe('video');
       expect(studySource(url)).toBe('YouTube');
     }
   });
@@ -28,7 +27,6 @@ describe('study material links', () => {
       'not a link',
     ]) {
       expect(youtubeId(url), url).toBeNull();
-      expect(studyKind(url)).toBe('doc');
     }
   });
 

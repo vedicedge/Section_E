@@ -1,12 +1,12 @@
 import 'server-only';
+import { cache } from 'react';
 import { query, queryOne, transaction } from '../db';
 import { HttpError } from '../http';
 import { subjectKey } from '../names';
 import { setSetting } from '../settings';
-import { activePlanSummaries, type PlanRecord } from '../seating/repo';
-import { getTimetable } from '../timetable/service';
-import { matchSubject } from '../timetable/match';
-import { nextClassOf, type DueContext } from '../homework/due';
+import { activePlanSummaries, type PlanSummary } from '../seating/repo';
+import { classContext } from '../schedule';
+import { nextClassOf } from '../homework/due';
 import { addDays, todayISO } from '../time';
 import {
   DEFAULT_CONFIG,
@@ -64,14 +64,15 @@ export type AttendancePatch = { subjectId: string; total?: number | null; held?:
 
 /* -------------------------------------------------------------- config */
 
-export async function getAttendanceSettings(): Promise<{ config: AttendanceConfig; updatedAt: string | null }> {
+/** The rule and the subjects (once per page). */
+export const getAttendanceSettings = cache(async (): Promise<{ config: AttendanceConfig; updatedAt: string | null }> => {
   const row = await queryOne<{ value: unknown; updated_at: string }>(
     'SELECT value, updated_at::text AS updated_at FROM app_settings WHERE key = $1',
     [CONFIG_KEY],
   );
   if (!row) return { config: normaliseConfig(DEFAULT_CONFIG), updatedAt: null };
   return { config: normaliseConfig(row.value), updatedAt: row.updated_at };
-}
+});
 
 export async function getAttendanceConfig(): Promise<AttendanceConfig> {
   return (await getAttendanceSettings()).config;
@@ -131,7 +132,7 @@ export async function saveAttendanceConfig(input: AttendanceConfigInput, baseUpd
 }
 
 /** Subject titles from the class seating plans, for subjects the admin left untitled. */
-function withTitles(subjects: SubjectRule[], plans: PlanRecord[]): SubjectRule[] {
+function withTitles(subjects: SubjectRule[], plans: PlanSummary[]): SubjectRule[] {
   if (subjects.every((s) => s.title)) return subjects;
   const titles = new Map<string, string>();
   for (const p of plans) if (p.kind === 'class' && !titles.has(subjectKey(p.code))) titles.set(subjectKey(p.code), p.title);
@@ -148,6 +149,10 @@ interface Row {
   missed: number;
 }
 
+const COLS = 'subject_id, total_override, held, held_on::text AS held_on, missed';
+
+const rowsFor = (rollNo: string) => query<Row>(`SELECT ${COLS} FROM attendance WHERE roll_no = $1`, [rollNo]);
+
 function toRecord(r: Row): SubjectRecord {
   return {
     totalOverride: r.total_override === null ? null : Number(r.total_override),
@@ -157,37 +162,17 @@ function toRecord(r: Row): SubjectRecord {
   };
 }
 
-/** Timetable context matching sessions to the attendance subjects, or null when unavailable. */
-async function attendanceDueContext(subjects: SubjectRule[]): Promise<DueContext | null> {
-  const state = await getTimetable().catch(() => null);
-  if (!state || (state.status !== 'ok' && state.status !== 'stale') || !state.data.detection.ok) return null;
-  const refs = subjects.map((s) => ({ code: s.code, title: s.title, aliases: s.aliases }));
-  const cache = new Map<string, string | null>();
-  return {
-    sessions: state.data.sessions,
-    subjectOf: (s) => {
-      if (!cache.has(s.id)) cache.set(s.id, matchSubject(s.text, refs)?.code ?? null);
-      return cache.get(s.id)!;
-    },
-  };
-}
-
 /** One student's own counts for every subject on the list. */
 export async function attendanceFor(rollNo: string): Promise<AttendanceView> {
   const today = todayISO();
   const [config, rows, plans] = await Promise.all([
     getAttendanceConfig(),
-    query<Row>('SELECT subject_id, total_override, held, held_on::text AS held_on, missed FROM attendance WHERE roll_no = $1', [rollNo]),
-    activePlanSummaries().catch(() => [] as PlanRecord[]),
+    rowsFor(rollNo),
+    activePlanSummaries().catch(() => []),
   ]);
   const byId = new Map(rows.map((r) => [r.subject_id, r]));
   const subjects = withTitles(config.subjects, plans);
-  let ctx: DueContext | null = null;
-  try {
-    ctx = await attendanceDueContext(subjects);
-  } catch {
-    ctx = null;
-  }
+  const ctx = await classContext(subjects);
   return {
     enabled: config.enabled,
     minPercent: config.minPercent,
@@ -260,7 +245,7 @@ export async function updateAttendance(rollNo: string, patch: AttendancePatch): 
   const today = todayISO();
   const record = await transaction(async (tx) => {
     const { rows } = await tx.query<Row>(
-      'SELECT subject_id, total_override, held, held_on::text AS held_on, missed FROM attendance WHERE roll_no = $1 AND subject_id = $2 FOR UPDATE',
+      `SELECT ${COLS} FROM attendance WHERE roll_no = $1 AND subject_id = $2 FOR UPDATE`,
       [rollNo, patch.subjectId],
     );
     const prev = rows[0] ? toRecord(rows[0]) : EMPTY_RECORD;
@@ -279,7 +264,7 @@ export async function updateAttendance(rollNo: string, patch: AttendancePatch): 
        VALUES ($1, $2, $3, $4, $5::date, $6, now())
        ON CONFLICT (roll_no, subject_id) DO UPDATE SET total_override = EXCLUDED.total_override, held = EXCLUDED.held,
          held_on = EXCLUDED.held_on, missed = EXCLUDED.missed, updated_at = now()
-       RETURNING subject_id, total_override, held, held_on::text AS held_on, missed`,
+       RETURNING ${COLS}`,
       [rollNo, patch.subjectId, override, held, heldOn, missed],
     );
     return toRecord(saved.rows[0]!);
@@ -294,8 +279,7 @@ export async function attendanceSummary(): Promise<AttendanceSummary> {
   const [config, rows, registered] = await Promise.all([
     getAttendanceConfig(),
     query<Row & { roll_no: string }>(
-      `SELECT a.roll_no, a.subject_id, a.total_override, a.held, a.held_on::text AS held_on, a.missed FROM attendance a
-       JOIN students st ON st.roll_no = a.roll_no AND st.active`,
+      `SELECT roll_no, ${COLS} FROM attendance WHERE roll_no IN (SELECT roll_no FROM students WHERE active)`,
     ),
     queryOne<{ n: number }>('SELECT count(*)::int AS n FROM students WHERE active AND pin_hash IS NOT NULL'),
   ]);
@@ -325,24 +309,20 @@ export async function attendanceSummary(): Promise<AttendanceSummary> {
   };
 }
 
-/** For the home page: the term's hearts, and the signed-in student's hearts left. Never throws. */
-export async function heroHearts(rollNo: string | null): Promise<{ enabled: boolean; left: number | null; hearts: number }> {
+/** For the home page: whether attendance is on, and the signed-in student's hearts left. Never throws. */
+export async function heroHearts(rollNo: string | null): Promise<{ enabled: boolean; left: number | null }> {
   try {
     const config = await getAttendanceConfig();
-    const hearts = config.subjects.reduce((sum, s) => sum + standing(s.total, null, config.minPercent).allowance, 0);
-    if (!rollNo || !config.enabled) return { enabled: config.enabled, left: null, hearts };
-    const rows = await query<Row>(
-      'SELECT subject_id, total_override, held, held_on::text AS held_on, missed FROM attendance WHERE roll_no = $1',
-      [rollNo],
-    );
+    if (!rollNo || !config.enabled) return { enabled: config.enabled, left: null };
+    const rows = await rowsFor(rollNo);
     const byId = new Map(rows.map((r) => [r.subject_id, r]));
     const left = config.subjects.reduce((sum, s) => {
       const row = byId.get(s.id);
       return sum + standing(s.total, row ? toRecord(row) : null, config.minPercent).left;
     }, 0);
-    return { enabled: true, left, hearts };
+    return { enabled: true, left };
   } catch {
-    return { enabled: false, left: null, hearts: 0 };
+    return { enabled: false, left: null };
   }
 }
 

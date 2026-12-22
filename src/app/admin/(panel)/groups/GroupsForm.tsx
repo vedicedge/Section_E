@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/client-api';
 import type { GroupSetSummary } from '@/lib/groups/repo';
+import { plural } from '@/lib/plural';
 import styles from '../../admin.module.css';
 
 type Preview = GroupsPreview | TopicsPreview;
@@ -27,7 +28,8 @@ interface GroupsPreview {
   ignoredRows: number;
 }
 
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** Topics are matched to groups already saved; a list of groups is saved whole. */
+type Saved = { matched: number } | { replaced: boolean; groups: number; students: number };
 
 const list = { listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gap: 10 } as const;
 
@@ -47,23 +49,18 @@ export function GroupsForm({ sets }: { sets: GroupSetSummary[] }) {
     setBusy(commit ? 'save' : 'preview');
     setErr(null);
     setMsg(null);
-    const res = await fetch('/api/admin/groups', { method: 'POST', body: data });
-    const json = await res.json().catch(() => null);
+    const res = await api<{ preview: Preview; saved?: Saved }>('/api/admin/groups', data);
     setBusy(null);
-    if (!res.ok) {
-      setPreview(null);
-      return setErr(json?.error?.message ?? `Request failed (${res.status}).`);
-    }
-    if (!commit) return setPreview(json.preview);
-    if (json.preview.kind === 'topics') {
-      setMsg(`Added topics to ${count(json.saved.matched, 'group')} in ${json.preview.subject} · ${json.preview.title}.`);
-      setPreview(null);
-      form.reset();
-      return router.refresh();
-    }
-    const s = json.saved as { replaced: boolean; groups: number; students: number };
-    setMsg(`${s.replaced ? 'Replaced' : 'Saved'} ${json.preview.subject} · ${json.preview.title}: ${s.groups} groups, ${s.students} students.`);
     setPreview(null);
+    if (!res.ok) return setErr(res.error);
+    const { preview, saved } = res.data;
+    if (!saved) return setPreview(preview);
+    const name = `${preview.subject} · ${preview.title}`;
+    setMsg(
+      'matched' in saved
+        ? `Added topics to ${plural(saved.matched, 'group')} in ${name}.`
+        : `${saved.replaced ? 'Replaced' : 'Saved'} ${name}: ${saved.groups} groups, ${saved.students} students.`,
+    );
     form.reset();
     router.refresh();
   }
@@ -83,8 +80,8 @@ export function GroupsForm({ sets }: { sets: GroupSetSummary[] }) {
   const saveLabel = !preview
     ? ''
     : preview.kind === 'topics'
-      ? `Save ${count(preview.topics.filter((t) => t.found).length, 'topic')}`
-      : `Save ${count(preview.groups.length, 'group')}`;
+      ? `Save ${plural(preview.topics.filter((t) => t.found).length, 'topic')}`
+      : `Save ${plural(preview.groups.length, 'group')}`;
 
   return (
     <>

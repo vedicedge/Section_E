@@ -152,7 +152,8 @@ export function PlanTable({ plans }: { plans: PlanRecord[] }) {
                       checked={p.active}
                       aria-label={`${p.code} visible to students`}
                       onChange={async (e) => {
-                        await api(`/api/admin/seating/${p.id}`, { active: e.target.checked }, 'PATCH');
+                        const res = await api(`/api/admin/seating/${p.id}`, { active: e.target.checked }, 'PATCH');
+                        if (!res.ok) alert(res.error);
                         router.refresh();
                       }}
                     />
@@ -166,7 +167,8 @@ export function PlanTable({ plans }: { plans: PlanRecord[] }) {
                         className="btn btn--danger btn--sm"
                         onClick={async () => {
                           if (!confirm(`Delete the ${p.code} seating plan?`)) return;
-                          await api(`/api/admin/seating/${p.id}`, undefined, 'DELETE');
+                          const res = await api(`/api/admin/seating/${p.id}`, undefined, 'DELETE');
+                          if (!res.ok) alert(res.error);
                           router.refresh();
                         }}
                       >

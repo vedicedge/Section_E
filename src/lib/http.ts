@@ -42,7 +42,9 @@ export function assertSameOrigin(req: Request) {
   if (!host || originHost !== host) throw new HttpError(403, 'Cross-site request blocked.', 'cross_site');
 }
 
-export async function readJson<T>(req: Request, schema: ZodType<T>): Promise<T> {
+/** The request's JSON, checked against `schema`. `limit` refuses a body that says it is larger, before reading it. */
+export async function readJson<T>(req: Request, schema: ZodType<T>, limit?: { bytes: number; message: string }): Promise<T> {
+  if (limit) assertSize(req, limit.bytes, limit.message);
   let body: unknown;
   try {
     body = await req.json();
@@ -50,6 +52,21 @@ export async function readJson<T>(req: Request, schema: ZodType<T>): Promise<T> 
     throw new HttpError(400, 'Request body must be JSON.', 'bad_json');
   }
   return schema.parse(body);
+}
+
+/** Refuses a request that says it is larger than `bytes`, before reading it. */
+export function assertSize(req: Request, bytes: number, message: string) {
+  if (Number(req.headers.get('content-length') ?? 0) > bytes) throw new HttpError(413, message, 'too_large');
+}
+
+/** A form's plain fields (its files left out), ready for a schema. */
+export function textFields(form: FormData): Record<string, FormDataEntryValue> {
+  return Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string'));
+}
+
+/** The key a script sends as `Authorization: Bearer …`, or null. */
+export function bearerKey(req: Request): string | null {
+  return /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1] ?? null;
 }
 
 /**
@@ -111,4 +128,16 @@ export function route<C = unknown>(handler: Handler<C>): Handler<C> {
       return fail(500, 'Something went wrong on our side. Please try again.', 'internal');
     }
   };
+}
+
+/** The `[id]` part of a route's address. */
+export type IdContext = { params: Promise<{ id: string }> };
+
+/** A DELETE handler for one of the admin's lists: `remove` is given the id in the address. */
+export function adminDelete(remove: (id: string) => Promise<unknown>) {
+  return route<IdContext>(async (_req, { params }) => {
+    await requireAdmin();
+    await remove((await params).id);
+    return ok({ deleted: true });
+  });
 }

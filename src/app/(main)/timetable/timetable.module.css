@@ -279,7 +279,7 @@
   width: 72px;
 }
 .emptyTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(40px, 5vw, 64px);
   line-height: 1;

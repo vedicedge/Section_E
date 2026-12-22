@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Notice } from '@/lib/alerts';
+import { api } from '@/lib/client-api';
 import { formatDateTime } from '@/lib/time';
 import board from '@/components/Board.module.css';
 import styles from './alerts.module.css';
@@ -18,15 +19,9 @@ export function Notices({ notices }: { notices: Notice[] }) {
 
   useEffect(() => {
     if (!unseen) return;
-    fetch('/api/announcements/seen', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: unseen.split(',') }),
-    })
-      .then((res) => {
-        if (res.ok) router.refresh(); // so the menu's count drops
-      })
-      .catch(() => undefined);
+    api('/api/announcements/seen', { ids: unseen.split(',') }).then((res) => {
+      if (res.ok) router.refresh(); // so the menu's count drops
+    });
   }, [unseen, router]);
 
   return (

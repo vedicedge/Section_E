@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomInt } from 'node:crypto';
-import { query, queryOne } from './db';
+import { query, queryOne, transaction } from './db';
 import { hashSecret, verifySecret } from './crypto';
 import { HttpError } from './http';
 import { cleanName, isValidRoll, normaliseRoll } from './names';
@@ -153,17 +153,23 @@ export async function setStudentActive(roll: string, active: boolean) {
   await query(`UPDATE students SET active = $2, session_version = session_version + 1, updated_at = now() WHERE roll_no = $1`, [roll, active]);
 }
 
+/** Tables that keep something about a student without a foreign key to clear it. Their seat stays on the plan: the college's sheet still lists it. */
+const ABOUT_STUDENT = [
+  'push_subscriptions',
+  'homework_done',
+  'attendance',
+  'group_members',
+  'quiz_attempts',
+  'announcement_seen',
+  'mistakes_cleared',
+  'revision_progress',
+  'fun_reactions',
+  'fun_posts',
+];
+
+/** Removes a student and everything kept about them, all or nothing. */
 export async function deleteStudent(roll: string) {
-  await removeAllSubscriptions(roll);
-  await query('DELETE FROM homework_done WHERE roll_no = $1', [roll]);
-  await query('DELETE FROM attendance WHERE roll_no = $1', [roll]);
-  await query('DELETE FROM group_members WHERE roll_no = $1', [roll]);
-  // quiz_attempts has no foreign key to students, so remove them here (no nameless rows in results).
-  await query('DELETE FROM quiz_attempts WHERE roll_no = $1', [roll]);
-  await query('DELETE FROM announcement_seen WHERE roll_no = $1', [roll]);
-  await query('DELETE FROM mistakes_cleared WHERE roll_no = $1', [roll]);
-  await query('DELETE FROM revision_progress WHERE roll_no = $1', [roll]);
-  await query('DELETE FROM fun_reactions WHERE roll_no = $1', [roll]);
-  await query('DELETE FROM fun_posts WHERE roll_no = $1', [roll]);
-  await query('DELETE FROM students WHERE roll_no = $1', [roll]);
+  await transaction(async (tx) => {
+    for (const table of [...ABOUT_STUDENT, 'students']) await tx.query(`DELETE FROM ${table} WHERE roll_no = $1`, [roll]);
+  });
 }
