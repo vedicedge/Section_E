@@ -77,9 +77,6 @@
   justify-content: space-between;
   gap: 16px 24px;
 }
-.boardHead .hint {
-  margin-top: 6px;
-}
 .summary {
   margin-top: 4px;
   font-size: 13px;
@@ -136,7 +133,7 @@
   min-width: 0;
 }
 .code {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 28px;
   line-height: 1;
@@ -308,7 +305,7 @@
   color: var(--paper);
 }
 .tabCount {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-style: normal;
   font-size: 16px;
   text-transform: none;
@@ -333,7 +330,7 @@
 }
 .cellCode {
   display: block;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: 22px;
   line-height: 1.1;
   font-weight: 650;
@@ -552,7 +549,7 @@
   line-height: 1.6;
 }
 .subTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 26px;
   line-height: 1.05;

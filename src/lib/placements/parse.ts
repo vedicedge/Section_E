@@ -1,5 +1,6 @@
 import type { Grid } from '../grid';
 import { findDate } from '../homework/email';
+import { todayISO } from '../time';
 
 /**
  * Reads a placement (Pre-Placement Talk) email and its attendee spreadsheet.
@@ -72,17 +73,12 @@ function readCompany(subject: string, text: string): string | null {
   return m?.[1]?.trim() || null;
 }
 
-/** The calendar date (YYYY-MM-DD) the email arrived, in the college time zone. */
-function receivedOnIst(receivedAt: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(receivedAt));
-}
-
 export function parsePlacementEmail(input: { subject: string; body: string; receivedAt: string }): PlacementDetails {
   const text = stripMarkup(input.body);
   const company = readCompany(input.subject, text);
 
   const dateText = field(text, 'Date');
-  const date = dateText ? findDate(dateText, receivedOnIst(input.receivedAt)) : null;
+  const date = dateText ? findDate(dateText, todayISO(new Date(input.receivedAt))) : null;
   const time = readTime(field(text, 'Time'));
   const venue = field(text, 'Venue');
 

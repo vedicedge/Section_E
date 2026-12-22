@@ -60,7 +60,7 @@
   font-weight: 600;
 }
 .tomorrowTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(34px, 4.6vw, 56px);
   line-height: 0.95;
@@ -70,7 +70,7 @@
 /* ------------------------------------------------------------- sections */
 
 .groupTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(30px, 3vw, 44px);
   line-height: 1.05;
@@ -152,7 +152,7 @@
   font-weight: 550;
 }
 .title {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(24px, 2.4vw, 30px);
   line-height: 1.08;
@@ -191,7 +191,7 @@
   color: var(--accent);
 }
 .hint {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-style: normal;
   font-size: 15px;
@@ -345,7 +345,7 @@
   display: none;
 }
 .pastTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(30px, 3vw, 44px);
   line-height: 1.05;

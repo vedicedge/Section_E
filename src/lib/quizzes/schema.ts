@@ -43,7 +43,6 @@ export const quizInputSchema = z
   });
 
 export type QuizInput = z.infer<typeof quizInputSchema>;
-export type QuestionInput = z.infer<typeof questionSchema>;
 
 export const answersSchema = z.record(z.string().max(64), z.array(z.string().max(24)).max(8));
 export const flaggedSchema = z.array(z.string().max(64)).max(300);

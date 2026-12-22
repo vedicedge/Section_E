@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ok, readJson, requireStudent, route } from '@/lib/http';
+import { ok, readJson, requireStudent, route, type IdContext } from '@/lib/http';
 import { revealAnswer } from '@/lib/quizzes/repo';
 
 const body = z.object({ questionId: z.string().min(1).max(64), chosen: z.array(z.string().max(24)).min(1).max(8) });
@@ -9,7 +9,7 @@ const body = z.object({ questionId: z.string().min(1).max(64), chosen: z.array(z
  * and explanation for that question only are returned. Refused unless the quiz is set to show
  * answers after each question.
  */
-export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
+export const POST = route<IdContext>(async (req, { params }) => {
   const student = await requireStudent();
   const { id } = await params;
   const { questionId, chosen } = await readJson(req, body);

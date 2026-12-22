@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HttpError, ok, requireAdmin, route } from '@/lib/http';
+import { HttpError, ok, requireAdmin, route, textFields } from '@/lib/http';
 import { query } from '@/lib/db';
 import { env } from '@/lib/env';
 import { readWorkbook, looksLikeXlsx } from '@/lib/xlsx';
@@ -27,7 +27,7 @@ const options = z.object({
 export const POST = route(async (req) => {
   await requireAdmin();
   const form = await req.formData();
-  const opts = options.parse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string')));
+  const opts = options.parse(textFields(form));
 
   let bytes: Uint8Array;
   let sourceName: string;

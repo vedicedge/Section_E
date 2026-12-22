@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { HttpError, ok, readJson, requireStudent, route } from '@/lib/http';
+import { HttpError, ok, readJson, requireStudent, route, type IdContext } from '@/lib/http';
 import { finalizeAttempt, getAttempt } from '@/lib/quizzes/repo';
 import { answersSchema, flaggedSchema } from '@/lib/quizzes/schema';
 
 const body = z.object({ answers: answersSchema, flagged: flaggedSchema.default([]), auto: z.boolean().default(false) });
 
-export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
+export const POST = route<IdContext>(async (req, { params }) => {
   const student = await requireStudent();
   const { id } = await params;
   const attempt = await getAttempt(id);

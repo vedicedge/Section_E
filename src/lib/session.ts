@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { env } from './env';
 import { hmac, safeEqual, sha256, verifySecret } from './crypto';
@@ -72,7 +73,8 @@ export async function clearStudentSession() {
   store.delete(STUDENT_COOKIE);
 }
 
-export async function getStudent(): Promise<StudentSession | null> {
+/** The signed-in student, or null. Checked once per page, however many parts of it ask. */
+export const getStudent = cache(async (): Promise<StudentSession | null> => {
   const store = await cookies();
   const payload = verify(store.get(STUDENT_COOKIE)?.value, 'student');
   if (!payload) return null;
@@ -82,7 +84,7 @@ export async function getStudent(): Promise<StudentSession | null> {
   );
   if (!row || !row.active || Number(row.session_version) !== Number(payload.v)) return null;
   return { rollNo: row.roll_no, name: row.name };
-}
+});
 
 /* --------------------------------------------------------------------- admin */
 

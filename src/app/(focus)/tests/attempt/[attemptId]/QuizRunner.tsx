@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { api } from '@/lib/client-api';
 import styles from './runner.module.css';
 
 export interface RunnerQuestion {
@@ -26,8 +27,14 @@ type SaveState = 'saved' | 'saving' | 'unsaved' | 'offline';
 
 const LETTERS = 'ABCDEFGH';
 
-function fmt(ms: number) {
-  const total = Math.max(0, Math.ceil(ms / 1000));
+const SAVE_LABEL: Record<SaveState, string> = {
+  saved: 'All answers saved',
+  saving: 'Saving…',
+  unsaved: 'Saving soon…',
+  offline: 'Offline — will retry',
+};
+
+function fmt(total: number) {
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
@@ -60,6 +67,7 @@ export function QuizRunner(props: {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(false);
+  /** Whole seconds left, so the clock is drawn again once a second. */
   const [remaining, setRemaining] = useState<number | null>(null);
   const instant = Boolean(props.instant);
   const [revealed, setRevealed] = useState<Record<string, RunnerReveal>>(props.initialRevealed ?? {});
@@ -116,23 +124,15 @@ export function QuizRunner(props: {
     if (!dirty.current) return;
     dirty.current = false;
     setSave('saving');
-    try {
-      const res = await fetch(`/api/attempts/${attemptId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (res.status === 409) {
-        // Time ran out on the server.
-        submitted.current = true;
-        router.replace(`/tests/result/${attemptId}`);
-        return;
-      }
-      if (!res.ok) throw new Error(String(res.status));
-      const data = (await res.json()) as { serverNow: number };
-      offset.current = data.serverNow - Date.now();
+    const res = await api<{ serverNow: number }>(`/api/attempts/${attemptId}`, payload, 'PATCH');
+    if (res.ok) {
+      offset.current = res.data.serverNow - Date.now();
       setSave(dirty.current ? 'unsaved' : 'saved');
-    } catch {
+    } else if (res.status === 409) {
+      // Time ran out on the server.
+      submitted.current = true;
+      router.replace(`/tests/result/${attemptId}`);
+    } else {
       dirty.current = true;
       setSave('offline');
     }
@@ -160,25 +160,18 @@ export function QuizRunner(props: {
       submitted.current = true;
       setSubmitting(true);
       setError(null);
-      try {
-        const res = await fetch(`/api/attempts/${attemptId}/submit`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...latest.current, auto }),
-        });
-        const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error?.message ?? 'Submission failed.');
-        try {
-          localStorage.removeItem(storageKey);
-        } catch {
-          /* ignore */
-        }
-        router.replace(data.resultUrl);
-      } catch (e) {
+      const res = await api<{ resultUrl: string }>(`/api/attempts/${attemptId}/submit`, { ...latest.current, auto });
+      if (!res.ok) {
         submitted.current = false;
         setSubmitting(false);
-        setError(`${(e as Error).message} Your answers are saved — try again.`);
+        return setError(`${res.code === 'network' ? 'You seem to be offline.' : res.error} Your answers are saved — try again.`);
       }
+      try {
+        localStorage.removeItem(storageKey);
+      } catch {
+        /* ignore */
+      }
+      router.replace(res.data.resultUrl);
     },
     [attemptId, router, storageKey],
   );
@@ -189,7 +182,7 @@ export function QuizRunner(props: {
     const deadline = Date.parse(deadlineAt);
     const tick = () => {
       const left = deadline - (Date.now() + offset.current);
-      setRemaining(left);
+      setRemaining(Math.max(0, Math.ceil(left / 1000)));
       if (left <= 0) submit(true);
     };
     tick();
@@ -212,27 +205,17 @@ export function QuizRunner(props: {
     if (!instant || revealed[q.id] || !picked.length || checking || submitted.current) return;
     setChecking(true);
     setError(null);
-    try {
-      const res = await fetch(`/api/attempts/${attemptId}/check`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ questionId: q.id, chosen: picked }),
-      });
-      const data = await res.json().catch(() => null);
-      if (res.status === 409 && data?.error?.code !== 'not_instant') {
-        // Time ran out, or the attempt was submitted in another tab.
-        submitted.current = true;
-        router.replace(`/tests/result/${attemptId}`);
-        return;
-      }
-      if (!res.ok) throw new Error(data?.error?.message ?? 'Could not check the answer.');
-      const r = data as RunnerReveal;
-      setRevealed((prev) => ({ ...prev, [q.id]: r }));
-      setAnswers((prev) => ({ ...prev, [q.id]: r.chosen }));
-    } catch (e) {
-      setError(`${(e as Error).message} Check your connection and try again.`);
-    } finally {
-      setChecking(false);
+    const res = await api<RunnerReveal>(`/api/attempts/${attemptId}/check`, { questionId: q.id, chosen: picked });
+    setChecking(false);
+    if (res.ok) {
+      setRevealed((prev) => ({ ...prev, [q.id]: res.data }));
+      setAnswers((prev) => ({ ...prev, [q.id]: res.data.chosen }));
+    } else if (res.status === 409 && res.code !== 'not_instant') {
+      // Time ran out, or the attempt was submitted in another tab.
+      submitted.current = true;
+      router.replace(`/tests/result/${attemptId}`);
+    } else {
+      setError(res.code === 'network' ? res.error : `${res.error} Check your connection and try again.`);
     }
   }, [attemptId, checking, instant, q.id, revealed, router]);
 
@@ -304,11 +287,7 @@ export function QuizRunner(props: {
     return () => window.removeEventListener('beforeunload', onBefore);
   }, []);
 
-  const urgency = remaining === null ? '' : remaining < 60_000 ? styles.timerCritical : remaining < 5 * 60_000 ? styles.timerLow : '';
-  const saveLabel = useMemo(
-    () => ({ saved: 'All answers saved', saving: 'Saving…', unsaved: 'Saving soon…', offline: 'Offline — will retry' })[save],
-    [save],
-  );
+  const urgency = remaining === null ? '' : remaining <= 60 ? styles.timerCritical : remaining <= 5 * 60 ? styles.timerLow : '';
 
   return (
     <div className={styles.shell}>
@@ -320,7 +299,7 @@ export function QuizRunner(props: {
           <div>
             <p className={styles.barTitle}>{props.title}</p>
             <p className={`${styles.save} ${save === 'offline' ? styles.saveBad : ''}`} aria-live="polite">
-              {saveLabel}
+              {SAVE_LABEL[save]}
             </p>
           </div>
         </div>
@@ -341,7 +320,7 @@ export function QuizRunner(props: {
       </div>
 
       <div className={styles.body}>
-        <section className={styles.question} aria-labelledby="q-prompt">
+        <section aria-labelledby="q-prompt">
           <p className={styles.qMeta}>
             <span>
               Question <strong className="tabular">{index + 1}</strong> of {questions.length}

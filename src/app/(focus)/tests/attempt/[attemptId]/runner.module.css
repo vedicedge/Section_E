@@ -57,7 +57,7 @@
 .timer {
   display: grid;
   justify-items: end;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 30px;
   line-height: 1;
@@ -121,7 +121,7 @@
 .prompt {
   margin-top: 18px;
   font-variant-numeric: lining-nums;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(28px, 3.2vw, 44px);
   line-height: 1.15;
@@ -165,7 +165,7 @@
   border: 1px solid var(--line-strong);
   display: grid;
   place-items: center;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-size: 18px;
   font-style: normal;
@@ -292,7 +292,7 @@
   backdrop-filter: blur(2px);
 }
 .dialogTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 36px;
   line-height: 1;
@@ -313,7 +313,7 @@
 }
 .dialogStats dd {
   margin: 2px 0 0;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 36px;
   line-height: 1;
@@ -332,7 +332,7 @@
   display: grid;
   place-items: center;
   background: color-mix(in srgb, var(--paper) 80%, transparent);
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 28px;
   font-style: normal;

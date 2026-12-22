@@ -13,7 +13,6 @@ export function NavProgress() {
   const search = useSearchParams();
   const [phase, setPhase] = useState<'idle' | 'loading' | 'done'>('idle');
   const startTimer = useRef<number | null>(null);
-  const doneTimer = useRef<number | null>(null);
 
   // A new URL means the navigation finished.
   useEffect(() => {
@@ -24,10 +23,8 @@ export function NavProgress() {
 
   useEffect(() => {
     if (phase !== 'done') return;
-    doneTimer.current = window.setTimeout(() => setPhase('idle'), 450);
-    return () => {
-      if (doneTimer.current) window.clearTimeout(doneTimer.current);
-    };
+    const timer = window.setTimeout(() => setPhase('idle'), 450);
+    return () => window.clearTimeout(timer);
   }, [phase]);
 
   useEffect(() => {

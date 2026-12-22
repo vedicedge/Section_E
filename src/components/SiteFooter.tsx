@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { attendanceEnabled, timetableEnabled } from './SiteHeader';
+import { isAttendanceEnabled } from '@/lib/attendance/repo';
+import { isTimetableEnabled } from '@/lib/timetable/service';
 import { navLinks } from './nav';
 import styles from './SiteFooter.module.css';
 
 export async function SiteFooter() {
-  const [timetable, attendance] = await Promise.all([timetableEnabled(), attendanceEnabled()]);
+  const [timetable, attendance] = await Promise.all([isTimetableEnabled(), isAttendanceEnabled()]);
   const links = [{ href: '/', label: 'Home' }, ...navLinks(timetable, attendance)];
   return (
     <footer className={styles.footer}>

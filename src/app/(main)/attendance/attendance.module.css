@@ -99,7 +99,7 @@
   font-weight: 600;
 }
 .plateTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(40px, 11vw, 92px);
   line-height: 0.95;
@@ -139,7 +139,7 @@
 }
 .plateSentence {
   flex: 1;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-style: normal;
   font-size: 18px;
@@ -167,7 +167,7 @@
   color: var(--muted);
 }
 .quietTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(34px, 9vw, 60px);
   line-height: 1;
@@ -204,7 +204,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 0.2em;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(30px, 8.4vw, 64px);
   line-height: 1.05;
@@ -267,7 +267,7 @@
   display: contents;
 }
 .num {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-style: normal;
   font-size: 18px;
@@ -295,7 +295,7 @@
 .entryTitle {
   order: 1;
   margin-top: 10px;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(32px, 8.4vw, 64px);
   line-height: 0.98;
@@ -722,7 +722,7 @@
 }
 .more {
   padding: 0 6px;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-style: normal;
   font-size: 20px;
@@ -734,7 +734,7 @@
   gap: 10px;
   min-height: 44px;
   padding-left: 5px;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-style: normal;
   font-size: 20px;
@@ -763,7 +763,7 @@
   }
 }
 .confirmText {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-style: normal;
   font-size: 19px;
@@ -794,7 +794,7 @@
 }
 .condLine {
   max-width: 34ch;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-style: normal;
   font-size: 20px;
@@ -1052,7 +1052,7 @@
   background: transparent;
   color: var(--ink);
   text-align: center;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 26px;
   line-height: 1;
@@ -1065,7 +1065,7 @@
 .preview {
   min-height: 1.4em;
   margin-top: 12px;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-style: normal;
   font-size: 18px;
@@ -1107,7 +1107,7 @@
   gap: 16px;
 }
 .methodTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 30px;
   line-height: 1.05;
@@ -1124,7 +1124,7 @@
   color: var(--muted);
 }
 .signoff {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-style: normal;
   font-size: 22px;
@@ -1210,7 +1210,7 @@
   color: var(--ink);
 }
 .emptyTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(38px, 5vw, 76px);
   line-height: 0.98;
@@ -1252,7 +1252,7 @@
   order: 2;
 }
 .demoTitle {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-style: normal;
   font-size: clamp(30px, 6vw, 44px);

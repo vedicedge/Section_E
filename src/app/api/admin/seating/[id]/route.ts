@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ok, readJson, requireAdmin, route } from '@/lib/http';
+import { adminDelete, ok, readJson, requireAdmin, route, type IdContext } from '@/lib/http';
 import { deletePlan, updatePlan } from '@/lib/seating/repo';
 
 const date = z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.null()]);
@@ -15,9 +15,7 @@ const patch = z.object({
   active: z.boolean().optional(),
 });
 
-type Ctx = { params: Promise<{ id: string }> };
-
-export const PATCH = route<Ctx>(async (req, { params }) => {
+export const PATCH = route<IdContext>(async (req, { params }) => {
   await requireAdmin();
   const body = await readJson(req, patch);
   await updatePlan((await params).id, {
@@ -28,8 +26,4 @@ export const PATCH = route<Ctx>(async (req, { params }) => {
   return ok({ ok: true });
 });
 
-export const DELETE = route<Ctx>(async (_req, { params }) => {
-  await requireAdmin();
-  await deletePlan((await params).id);
-  return ok({ ok: true });
-});
+export const DELETE = adminDelete(deletePlan);

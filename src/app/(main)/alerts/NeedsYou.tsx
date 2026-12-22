@@ -5,7 +5,8 @@ import { startTransition, useEffect, useRef, useState, type ReactNode } from 're
 import { api } from '@/lib/client-api';
 import type { DueBucket, DueMode, ResolvedDue } from '@/lib/homework/due';
 import { dueSentence } from '@/lib/homework/messages';
-import { addDays, formatDay } from '@/lib/time';
+import { addDays, daysUntil, formatDay } from '@/lib/time';
+import { plural } from '@/lib/plural';
 import { needGroups, talkWhen, type Need } from '@/lib/alerts';
 import type { PlacementLike } from '@/lib/coming-up';
 import { Linkified } from './Linkified';
@@ -35,14 +36,6 @@ interface Props {
 
 const PAST_DAYS = 14;
 const pad = (n: number) => String(n).padStart(2, '0');
-
-function daysBetween(from: string, to: string): number {
-  const utc = (iso: string) => {
-    const [y, m, d] = iso.split('-').map(Number);
-    return Date.UTC(y!, m! - 1, d!);
-  };
-  return Math.round((utc(to) - utc(from)) / 86_400_000);
-}
 
 /** Homework and placement talks by day, nearest first. Homework can be ticked off. */
 export function NeedsYou({ today, items, talks, children }: Props) {
@@ -127,7 +120,7 @@ export function NeedsYou({ today, items, talks, children }: Props) {
           <span className="count">
             <span aria-hidden>({pad(total)})</span>
             <span className="sr-only">
-              {total} {total === 1 ? 'thing' : 'things'} to do
+              {plural(total, 'thing')} to do
             </span>
           </span>
         </h2>
@@ -153,7 +146,7 @@ export function NeedsYou({ today, items, talks, children }: Props) {
             <section key={id} className={date === today ? styles.urgent : undefined} aria-labelledby={id}>
               <h3 id={id} className={styles.dateHead}>
                 {date === null ? 'Next class, date not known yet' : date === today ? 'Today' : formatDay(date)}
-                {date !== null && <span className={styles.dateRel}>{date === today ? formatDay(date) : `in ${daysBetween(today, date)} days`}</span>}
+                {date !== null && <span className={styles.dateRel}>{date === today ? formatDay(date) : `in ${daysUntil(date, today)} days`}</span>}
               </h3>
               {list(needs)}
             </section>

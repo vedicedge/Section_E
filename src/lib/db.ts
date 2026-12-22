@@ -78,7 +78,19 @@ async function createPgliteDriver(dir: string): Promise<Driver> {
   };
 }
 
+async function isUpToDate(driver: Driver): Promise<boolean> {
+  try {
+    const { rows } = await driver.query<{ version: number }>('SELECT version FROM schema_migrations');
+    const applied = new Set(rows.map((r) => Number(r.version)));
+    return MIGRATIONS.every((_, index) => applied.has(index + 1));
+  } catch {
+    return false; // a new database has no such table yet
+  }
+}
+
 async function migrate(driver: Driver) {
+  // Almost every start finds nothing to do: one read, and no waiting for the lock.
+  if (await isUpToDate(driver)) return;
   await driver.transaction(async (tx) => {
     // Serialise concurrent cold starts (several serverless instances may boot at once).
     await tx.query('SELECT pg_advisory_xact_lock(727274)');

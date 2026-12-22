@@ -13,7 +13,7 @@
 }
 .title {
   margin-top: 12px;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(44px, 6.4vw, 96px);
   line-height: 0.95;
@@ -58,7 +58,7 @@
   font-size: 15.5px;
 }
 .ruleList span {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 500;
   font-style: normal;
   color: var(--accent);
@@ -90,7 +90,7 @@
 }
 .facts dd {
   margin: 2px 0 0;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: 24px;
   line-height: 1.1;

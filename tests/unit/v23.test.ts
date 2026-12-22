@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { comingUp, countdownLabel, daysUntil, examCountdown, parseDateLines, parseLooseDate, parseLooseTime, type KeyDate } from '@/lib/coming-up';
+import { comingUp, countdownLabel, examCountdown, parseDateLines, parseLooseDate, parseLooseTime, type KeyDate } from '@/lib/coming-up';
 import { pushBody, whatsappMessage, whatsappUrl } from '@/lib/announcement-text';
+import { daysUntil } from '@/lib/time';
 import { answersVisible, selectMistakes } from '@/lib/quizzes/mistakes';
 import type { GradeResult } from '@/lib/quizzes/grading';
 

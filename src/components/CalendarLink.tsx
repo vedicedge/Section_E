@@ -66,7 +66,7 @@ export function CalendarLink() {
 
   return (
     <section className={styles.wrap} aria-labelledby={`${uid}-h`}>
-      <div className={styles.intro}>
+      <div>
         <h2 id={`${uid}-h`} className={styles.title}>
           Your next class, <em>on your home screen</em>
         </h2>

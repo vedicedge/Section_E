@@ -16,7 +16,7 @@
 
 .title {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-size: clamp(30px, 4vw, 44px);
   line-height: 1.02;
@@ -76,7 +76,7 @@
   line-height: 1.5;
 }
 .steps li::marker {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 650;
   font-style: normal;
   color: var(--accent);

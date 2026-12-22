@@ -1,4 +1,4 @@
-import { HttpError, requireAdmin, route } from '@/lib/http';
+import { HttpError, requireAdmin, route, type IdContext } from '@/lib/http';
 import { getQuiz, resultsForQuiz } from '@/lib/quizzes/repo';
 
 function cell(v: unknown) {
@@ -8,7 +8,7 @@ function cell(v: unknown) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-export const GET = route<{ params: Promise<{ id: string }> }>(async (_req, { params }) => {
+export const GET = route<IdContext>(async (_req, { params }) => {
   await requireAdmin();
   const { id } = await params;
   const quiz = await getQuiz(id);

@@ -1,4 +1,4 @@
-import { resolver, type Grid, type GridCell } from '../grid';
+import { columnName, resolver, type Grid, type GridCell } from '../grid';
 import { isoDate as iso, WEEKDAYS, weekdayOf, todayISO } from '../time';
 
 /**
@@ -359,15 +359,7 @@ function parseSheet(grid: Grid, section: string, today: string, sheetIsOurs: boo
     });
   };
 
-  const addr = (i: number, j: number) => {
-    let col = '';
-    let n = j + 1;
-    while (n > 0) {
-      col = String.fromCharCode(65 + ((n - 1) % 26)) + col;
-      n = Math.floor((n - 1) / 26);
-    }
-    return `${col}${i + 1}`;
-  };
+  const addr = (i: number, j: number) => `${columnName(j)}${i + 1}`;
 
   let sectionMode: SheetResult['sectionMode'] = sheetIsOurs ? 'sheet' : 'none';
   let dated = false;

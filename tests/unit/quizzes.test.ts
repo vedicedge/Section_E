@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { grade, shuffle } from '@/lib/quizzes/grading';
-import { parseBulkQuestions } from '@/lib/quizzes/bulk';
+import { namingQuestion, parseBulkQuestions } from '@/lib/quizzes/bulk';
 import { quizInputSchema } from '@/lib/quizzes/schema';
 
 describe('grade', () => {
@@ -56,6 +56,14 @@ Answer: B
   it('reports missing answers', () => {
     const { errors } = parseBulkQuestions('1. Question?\na) One\nb) Two');
     expect(errors[0]).toMatch(/no correct answer/);
+  });
+});
+
+describe('namingQuestion', () => {
+  it('says which question the server refused, counting from 1', () => {
+    expect(namingQuestion('questions.2.prompt: Write the question.')).toBe('Question 3: Write the question.');
+    expect(namingQuestion('questions.0.options.1.text: Too long.')).toBe('Question 1: Too long.');
+    expect(namingQuestion('Add a title.')).toBe('Add a title.');
   });
 });
 

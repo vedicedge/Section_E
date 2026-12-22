@@ -1,7 +1,7 @@
 import 'server-only';
 import { query } from '../db';
 import type { GradeResult } from './grading';
-import { phaseOf } from './repo';
+import { iso, phaseOf } from './repo';
 import { answersVisible, selectMistakes, type Mistake, type ShowAnswers } from './mistakes';
 
 export interface NotebookQuiz {
@@ -28,14 +28,15 @@ export async function mistakesFor(rollNo: string): Promise<{ quizzes: NotebookQu
      WHERE a.roll_no = $1 AND a.submitted_at IS NOT NULL AND a.result IS NOT NULL`,
     [rollNo],
   );
-  const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
   const quizzes = new Map<string, NotebookQuiz>();
+  const hiddenQuizzes = new Set<string>();
   const visible = attempts.filter((a) => {
     // Same rule as the result page (src/app/(main)/tests/result/[attemptId]/page.tsx).
     const closed = phaseOf({ status: a.status, opensAt: iso(a.opens_at), closesAt: iso(a.closes_at) }) === 'closed';
-    return answersVisible(a.show_answers, closed);
+    const shown = answersVisible(a.show_answers, closed);
+    if (!shown) hiddenQuizzes.add(a.quiz_id);
+    return shown;
   });
-  const hiddenQuizzes = new Set(attempts.filter((a) => !visible.includes(a)).map((a) => a.quiz_id));
   for (const a of visible) quizzes.set(a.quiz_id, { id: a.quiz_id, title: a.title, subject: a.subject });
   if (!visible.length) return { quizzes: [], mistakes: [], hidden: hiddenQuizzes.size };
 

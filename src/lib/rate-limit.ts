@@ -39,24 +39,24 @@ export interface FailureBudget {
 }
 
 export async function assertWithinBudget(budgets: FailureBudget[], message: string) {
+  const rows = await query<{ key: string; count: number; reset_at: Date }>(
+    'SELECT key, count, reset_at FROM rate_limits WHERE key = ANY($1::text[]) AND reset_at > now()',
+    [budgets.map((b) => b.key)],
+  );
   for (const b of budgets) {
-    const row = await queryOne<{ count: number; reset_at: Date }>(
-      'SELECT count, reset_at FROM rate_limits WHERE key = $1 AND reset_at > now()',
-      [b.key],
-    );
-    if (row && Number(row.count) >= b.limit) {
-      const retryAfter = Math.max(1, Math.ceil((new Date(row.reset_at).getTime() - Date.now()) / 1000));
-      const minutes = Math.ceil(retryAfter / 60);
-      const wait = minutes >= 90 ? `~${Math.round(minutes / 60)} h` : `~${minutes} min`;
-      throw new HttpError(429, `${message} (try again in ${wait})`, 'rate_limited', { retryAfter });
-    }
+    const row = rows.find((r) => r.key === b.key);
+    if (!row || Number(row.count) < b.limit) continue;
+    const retryAfter = Math.max(1, Math.ceil((new Date(row.reset_at).getTime() - Date.now()) / 1000));
+    const minutes = Math.ceil(retryAfter / 60);
+    const wait = minutes >= 90 ? `~${Math.round(minutes / 60)} h` : `~${minutes} min`;
+    throw new HttpError(429, `${message} (try again in ${wait})`, 'rate_limited', { retryAfter });
   }
 }
 
 export async function recordFailure(budgets: FailureBudget[]) {
-  for (const b of budgets) await hit(b.key, b.limit, b.windowSeconds);
+  await Promise.all(budgets.map((b) => hit(b.key, b.limit, b.windowSeconds)));
 }
 
-export async function reset(key: string) {
-  await query('DELETE FROM rate_limits WHERE key = $1', [key]);
+export async function reset(...keys: string[]) {
+  await query('DELETE FROM rate_limits WHERE key = ANY($1::text[])', [keys]);
 }

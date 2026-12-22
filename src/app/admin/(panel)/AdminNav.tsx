@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { api } from '@/lib/client-api';
 import styles from '../admin.module.css';
 
 const LINKS = [
@@ -45,7 +46,7 @@ export function AdminNav() {
         type="button"
         className={styles.navOut}
         onClick={async () => {
-          await fetch('/api/admin/logout', { method: 'POST' });
+          await api('/api/admin/logout', undefined, 'POST');
           router.replace('/admin/login');
           router.refresh();
         }}

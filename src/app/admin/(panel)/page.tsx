@@ -5,6 +5,7 @@ import { attendanceSummary } from '@/lib/attendance/repo';
 import { query } from '@/lib/db';
 import { env } from '@/lib/env';
 import { openHomeworkCount } from '@/lib/homework/repo';
+import { plural } from '@/lib/plural';
 import { pushConfigured, subscriptionStats } from '@/lib/push';
 import { listQuizzes } from '@/lib/quizzes/repo';
 import { getTimetableDiagnostics, type TimetableDiagnostics } from '@/lib/timetable/service';
@@ -13,8 +14,6 @@ import styles from '../admin.module.css';
 import { requireAdminPage } from '@/lib/admin-guard';
 
 export const metadata: Metadata = { title: 'Admin' };
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** One line for the Timetable card, by switch and source mode. */
 function timetableSummary(tt: TimetableDiagnostics, now: number): { value: string; note: string } {

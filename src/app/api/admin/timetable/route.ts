@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { HttpError, ok, readJson, requireAdmin, route } from '@/lib/http';
-import { getTimetable, getTimetableConfig, getTimetableDiagnostics, saveTimetableConfig, type TimetableConfig, type TimetableState } from '@/lib/timetable/service';
+import { getTimetableConfig, getTimetableDiagnostics, refreshTimetable, saveTimetableConfig, type TimetableConfig, type TimetableState } from '@/lib/timetable/service';
 import { parseSourceUrl, SourceError } from '@/lib/timetable/source';
 
 export const dynamic = 'force-dynamic';
@@ -49,13 +49,13 @@ export const PUT = route(async (req) => {
   await saveTimetableConfig(patch);
 
   const config = await getTimetableConfig();
-  const state = config.enabled && config.mode === 'link' && config.url ? await getTimetable({ force: true }) : null;
+  const state = config.enabled && config.mode === 'link' && config.url ? await refreshTimetable() : null;
   return ok({ diagnostics: await getTimetableDiagnostics(), ...outcome(state) });
 });
 
 /** Re-read the source now (downloads in link mode; relay and upload copies are only re-checked). */
 export const POST = route(async () => {
   await requireAdmin();
-  const state = await getTimetable({ force: true });
+  const state = await refreshTimetable();
   return ok({ diagnostics: await getTimetableDiagnostics(), ...outcome(state) });
 });

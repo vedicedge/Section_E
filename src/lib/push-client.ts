@@ -1,3 +1,5 @@
+import { api } from './client-api';
+
 /**
  * Browser-side: drop the remembered "reminders are on for this student" note, so the reminder
  * switch re-checks with the server (after signing in, the server may have forgotten this device).
@@ -37,11 +39,7 @@ export async function forgetThisDevice(): Promise<void> {
     const registration = await navigator.serviceWorker.getRegistration('/');
     const subscription = await registration?.pushManager?.getSubscription();
     if (!subscription) return;
-    await fetch('/api/push/unsubscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ endpoint: subscription.endpoint }),
-    }).catch(() => undefined);
+    await api('/api/push/unsubscribe', { endpoint: subscription.endpoint });
     await subscription.unsubscribe().catch(() => false);
   } catch {
     /* best effort — never block signing out */

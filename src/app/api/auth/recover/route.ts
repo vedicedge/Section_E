@@ -30,8 +30,7 @@ export const POST = route(async (req) => {
 
   const row = await setStudentPin(student.roll_no, pin);
   // The owner proved who they are, so wrong-PIN guesses made before (by anyone) no longer count.
-  await reset(`pin-roll:${row.roll_no}`);
-  await reset(pinFailureBudgets(row.roll_no)[0]!.key);
+  await reset(`pin-roll:${row.roll_no}`, ...pinFailureBudgets(row.roll_no).map((b) => b.key));
   const recoveryCode = await issueRecoveryCode(row.roll_no);
   await setStudentSession(row.roll_no, Number(row.session_version));
   return ok({ rollNo: row.roll_no, firstName: firstName(row.name), recoveryCode });

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { api } from '@/lib/client-api';
 import { forgetThisDevice } from '@/lib/push-client';
 
 export function SignOutButton({ className = 'btn btn--ghost' }: { className?: string }) {
@@ -15,7 +16,7 @@ export function SignOutButton({ className = 'btn btn--ghost' }: { className?: st
       onClick={async () => {
         setBusy(true);
         await forgetThisDevice();
-        await fetch('/api/auth/logout', { method: 'POST' });
+        await api('/api/auth/logout', undefined, 'POST');
         router.refresh();
         setBusy(false);
       }}

@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { randomInt } from 'node:crypto';
 import { json, query, queryOne, transaction } from '../db';
 import { newId } from '../crypto';
@@ -63,7 +64,7 @@ interface QuizRow {
   total_points?: number;
 }
 
-const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
+export const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
 
 export function phaseOf(q: { status: string; opensAt: string | null; closesAt: string | null }, now = Date.now()): QuizPhase {
   if (q.status !== 'published') return 'draft';
@@ -120,10 +121,11 @@ export async function countLiveQuizzes(): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-export async function getQuiz(id: string): Promise<QuizRecord | null> {
+/** Read once per page: a test's page needs it for the title and again for the content. */
+export const getQuiz = cache(async (id: string): Promise<QuizRecord | null> => {
   const row = await queryOne<QuizRow>(`${QUIZ_SELECT} WHERE q.id = $1`, [id]);
   return row ? toQuiz(row) : null;
-}
+});
 
 export async function getQuestions(quizId: string): Promise<QuestionRecord[]> {
   const rows = await query<QuestionRecord & { position: number }>(
@@ -135,14 +137,17 @@ export async function getQuestions(quizId: string): Promise<QuestionRecord[]> {
 
 export async function saveQuiz(id: string | null, input: QuizInput): Promise<string> {
   const quizId = id ?? newId();
+  const values = [
+    quizId, input.title, input.subject, input.description, input.instructions, input.durationMinutes, input.opensAt, input.closesAt,
+    input.maxAttempts, input.shuffleQuestions, input.shuffleOptions, input.showAnswers, input.negativeMarking,
+  ];
   await transaction(async (tx) => {
     if (id) {
       const res = await tx.query<{ id: string }>(
         `UPDATE quizzes SET title=$2, subject=$3, description=$4, instructions=$5, duration_minutes=$6, opens_at=$7, closes_at=$8,
            max_attempts=$9, shuffle_questions=$10, shuffle_options=$11, show_answers=$12, negative_marking=$13, updated_at=now()
          WHERE id=$1 RETURNING id`,
-        [quizId, input.title, input.subject, input.description, input.instructions, input.durationMinutes, input.opensAt, input.closesAt,
-          input.maxAttempts, input.shuffleQuestions, input.shuffleOptions, input.showAnswers, input.negativeMarking],
+        values,
       );
       if (!res.rows.length) throw new HttpError(404, 'That test no longer exists.', 'not_found');
     } else {
@@ -150,29 +155,23 @@ export async function saveQuiz(id: string | null, input: QuizInput): Promise<str
         `INSERT INTO quizzes (id, title, subject, description, instructions, duration_minutes, opens_at, closes_at, max_attempts,
            shuffle_questions, shuffle_options, show_answers, negative_marking)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-        [quizId, input.title, input.subject, input.description, input.instructions, input.durationMinutes, input.opensAt, input.closesAt,
-          input.maxAttempts, input.shuffleQuestions, input.shuffleOptions, input.showAnswers, input.negativeMarking],
+        values,
       );
     }
 
     // Keep ids of questions that still exist so in-progress attempts stay consistent.
     const existing = await tx.query<{ id: string }>('SELECT id FROM quiz_questions WHERE quiz_id = $1', [quizId]);
-    const existingIds = new Set(existing.rows.map((r) => r.id));
-    const keep = new Set<string>();
-    for (const [position, q] of input.questions.entries()) {
-      const qid = q.id && existingIds.has(q.id) ? q.id : newId();
-      keep.add(qid);
-      await tx.query(
-        `INSERT INTO quiz_questions (id, quiz_id, position, prompt, options, correct, multiple, points, explanation)
-         VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8,$9)
-         ON CONFLICT (id) DO UPDATE SET position=EXCLUDED.position, prompt=EXCLUDED.prompt, options=EXCLUDED.options,
-           correct=EXCLUDED.correct, multiple=EXCLUDED.multiple, points=EXCLUDED.points, explanation=EXCLUDED.explanation`,
-        [qid, quizId, position, q.prompt, json(q.options), json(q.correct), q.multiple, q.points, q.explanation],
-      );
-    }
-    for (const old of existingIds) {
-      if (!keep.has(old)) await tx.query('DELETE FROM quiz_questions WHERE id = $1', [old]);
-    }
+    const free = new Set(existing.rows.map((r) => r.id));
+    const questions = input.questions.map((q, position) => ({ ...q, position, id: q.id && free.delete(q.id) ? q.id : newId() }));
+    if (free.size) await tx.query('DELETE FROM quiz_questions WHERE id = ANY($1::text[])', [[...free]]);
+    await tx.query(
+      `INSERT INTO quiz_questions (id, quiz_id, position, prompt, options, correct, multiple, points, explanation)
+       SELECT q.id, $1, q.position, q.prompt, q.options, q.correct, q.multiple, q.points, q.explanation
+         FROM jsonb_to_recordset($2::jsonb) AS q(id text, position int, prompt text, options jsonb, correct jsonb, multiple boolean, points float8, explanation text)
+       ON CONFLICT (id) DO UPDATE SET position=EXCLUDED.position, prompt=EXCLUDED.prompt, options=EXCLUDED.options,
+         correct=EXCLUDED.correct, multiple=EXCLUDED.multiple, points=EXCLUDED.points, explanation=EXCLUDED.explanation`,
+      [quizId, json(questions)],
+    );
   });
   return quizId;
 }

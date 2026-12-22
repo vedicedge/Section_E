@@ -3,10 +3,8 @@ import { comingUp, countdownLabel, examCountdown, type UpcomingItem } from '@/li
 import { upcomingKeyDates } from '@/lib/key-dates';
 import { myHomework, myTalks } from '@/lib/alerts-data';
 import { listPublishedQuizzes } from '@/lib/quizzes/repo';
-import { addDays, formatClock, formatDay, todayISO, weekdayOf } from '@/lib/time';
+import { addDays, formatClock, formatDay, MONTHS, todayISO, weekdayOf } from '@/lib/time';
 import styles from '@/components/Board.module.css';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function whenWord(date: string, today: string): string {
   if (date === today) return 'Today';

@@ -114,8 +114,11 @@ async function timetable(): Promise<EchoFeed['timetable']> {
 
 /** Current and upcoming seating plans: roll number -> row and seat, never names or notes. */
 async function seating(today: string): Promise<EchoFeed['seating']> {
-  const plans = (await activePlanSummaries()).filter((p) => planStatus(p, today) !== 'expired');
-  if (!plans.length) return [];
+  const current = (await activePlanSummaries()).filter((p) => planStatus(p, today) !== 'expired');
+  if (!current.length) return [];
+  const rooms = await query<{ id: string; layout: LayoutRow[] }>('SELECT id, layout FROM seating_plans WHERE id = ANY($1)', [current.map((p) => p.id)]);
+  const layouts = new Map(rooms.map((r) => [r.id, r.layout]));
+  const plans = current.map((p) => ({ ...p, layout: layouts.get(p.id) ?? [] }));
   const rows = await query<{ plan_id: string; roll_no: string; row_label: string | null; row_index: number | null; seat_number: number | null }>(
     `SELECT plan_id, roll_no, row_label, row_index, seat_number FROM seat_assignments
       WHERE plan_id = ANY($1) AND seat_number IS NOT NULL ORDER BY plan_id, row_index, seat_number`,

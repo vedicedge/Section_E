@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '@/lib/client-api';
 import { todayISO } from '@/lib/time';
 import type { MockLink, Promotion } from '@/lib/extras';
@@ -9,59 +9,51 @@ import type { StudyMaterial } from '@/lib/study';
 import { studySource } from '@/lib/study-links';
 import styles from '../../admin.module.css';
 
+type Kind = 'promotions' | 'mock-links' | 'study-materials';
+
+/** What has been added so far, each with a Delete button. */
+function Added<T extends { id: string; title: string }>({ items, onDelete, children }: { items: T[]; onDelete: (item: T) => void; children: (item: T) => ReactNode }) {
+  if (!items.length) return null;
+  return (
+    <ul style={{ listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gap: 10 }}>
+      {items.map((item) => (
+        <li key={item.id} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          {children(item)}
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => onDelete(item)}>
+            Delete
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ExtrasForms({ promotions, links, study }: { promotions: Promotion[]; links: MockLink[]; study: StudyMaterial[] }) {
   const router = useRouter();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<Kind | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function addPoster(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    setBusy('poster');
-    setMsg(null);
-    const res = await fetch('/api/admin/promotions', { method: 'POST', body: new FormData(form) });
-    const json = await res.json().catch(() => null);
-    setBusy(null);
-    if (!res.ok) return setMsg(json?.error?.message ?? 'Could not save the poster.');
-    form.reset();
-    setMsg('Poster added.');
-    router.refresh();
-  }
-
-  async function addLink(e: FormEvent<HTMLFormElement>) {
+  /** Posters go as a form, for the image; the rest as JSON. */
+  const add = (kind: Kind, saved: string) => async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
-    setBusy('link');
+    setBusy(kind);
     setMsg(null);
-    const res = await api('/api/admin/mock-links', { title: data.get('title'), url: data.get('url') });
+    const res = await api(`/api/admin/${kind}`, kind === 'promotions' ? data : Object.fromEntries(data));
     setBusy(null);
     if (!res.ok) return setMsg(res.error);
     form.reset();
-    setMsg('Mock test added.');
+    setMsg(saved);
     router.refresh();
-  }
+  };
 
-  async function addStudy(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const data = new FormData(form);
-    setBusy('study');
-    setMsg(null);
-    const res = await api('/api/admin/study-materials', { subject: data.get('subject'), title: data.get('title'), url: data.get('url') });
-    setBusy(null);
-    if (!res.ok) return setMsg(res.error);
-    form.reset();
-    setMsg('Study material added.');
-    router.refresh();
-  }
-
-  async function remove(kind: 'promotions' | 'mock-links' | 'study-materials', id: string, name: string) {
-    if (!confirm(`Delete “${name}”?`)) return;
-    const res = await api(`/api/admin/${kind}/${id}`, undefined, 'DELETE');
+  const remove = (kind: Kind) => async (item: { id: string; title: string }) => {
+    if (!confirm(`Delete “${item.title}”?`)) return;
+    const res = await api(`/api/admin/${kind}/${item.id}`, undefined, 'DELETE');
     if (!res.ok) return setMsg(res.error);
     router.refresh();
-  }
+  };
 
   const today = todayISO();
   return (
@@ -71,7 +63,7 @@ export function ExtrasForms({ promotions, links, study }: { promotions: Promotio
           {msg}
         </p>
       )}
-      <form className={styles.panel} onSubmit={addPoster}>
+      <form className={styles.panel} onSubmit={add('promotions', 'Poster added.')}>
         <h2 className={styles.panelTitle}>Add an event poster</h2>
         <div className={styles.row2}>
           <label className="field">
@@ -97,33 +89,28 @@ export function ExtrasForms({ promotions, links, study }: { promotions: Promotio
         </label>
         <div className={styles.actions}>
           <button className="btn btn--accent" disabled={busy !== null}>
-            {busy === 'poster' ? 'Uploading…' : 'Add poster'}
+            {busy === 'promotions' ? 'Uploading…' : 'Add poster'}
           </button>
         </div>
-        {promotions.length > 0 && (
-          <ul style={{ listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gap: 10 }}>
-            {promotions.map((p) => (
-              <li key={p.id} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/promotions/${p.id}`} alt="" width={56} height={56} style={{ objectFit: 'cover', borderRadius: 8 }} />
-                <span style={{ flex: 1 }}>
-                  <strong>{p.title}</strong>
-                  <br />
-                  <span className={styles.dim}>
-                    {p.startsOn} → {p.endsOn}
-                    {p.endsOn < today ? ' (ended)' : p.startsOn <= today ? ' (showing now)' : ' (scheduled)'}
-                  </span>
+        <Added items={promotions} onDelete={remove('promotions')}>
+          {(p) => (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/promotions/${p.id}`} alt="" width={56} height={56} style={{ objectFit: 'cover', borderRadius: 8 }} />
+              <span style={{ flex: 1 }}>
+                <strong>{p.title}</strong>
+                <br />
+                <span className={styles.dim}>
+                  {p.startsOn} → {p.endsOn}
+                  {p.endsOn < today ? ' (ended)' : p.startsOn <= today ? ' (showing now)' : ' (scheduled)'}
                 </span>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => remove('promotions', p.id, p.title)}>
-                  Delete
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+              </span>
+            </>
+          )}
+        </Added>
       </form>
 
-      <form className={styles.panel} onSubmit={addLink}>
+      <form className={styles.panel} onSubmit={add('mock-links', 'Mock test added.')}>
         <h2 className={styles.panelTitle}>Add a mock test made in Claude</h2>
         <p className={styles.dim}>In Claude, publish the artifact, copy its link (Share → copy link) and paste it here.</p>
         <div className={styles.row2}>
@@ -138,26 +125,19 @@ export function ExtrasForms({ promotions, links, study }: { promotions: Promotio
         </div>
         <div className={styles.actions}>
           <button className="btn btn--accent" disabled={busy !== null}>
-            {busy === 'link' ? 'Saving…' : 'Add mock test'}
+            {busy === 'mock-links' ? 'Saving…' : 'Add mock test'}
           </button>
         </div>
-        {links.length > 0 && (
-          <ul style={{ listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gap: 10 }}>
-            {links.map((l) => (
-              <li key={l.id} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <a href={l.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1 }}>
-                  {l.title}
-                </a>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => remove('mock-links', l.id, l.title)}>
-                  Delete
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Added items={links} onDelete={remove('mock-links')}>
+          {(l) => (
+            <a href={l.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1 }}>
+              {l.title}
+            </a>
+          )}
+        </Added>
       </form>
 
-      <form className={styles.panel} onSubmit={addStudy}>
+      <form className={styles.panel} onSubmit={add('study-materials', 'Study material added.')}>
         <h2 className={styles.panelTitle}>Add study material</h2>
         <p className={styles.dim}>
           Paste a link to notes (Google Drive, Docs, a PDF) or a YouTube video. It appears on the Study material page for registered students.
@@ -179,24 +159,17 @@ export function ExtrasForms({ promotions, links, study }: { promotions: Promotio
         </label>
         <div className={styles.actions}>
           <button className="btn btn--accent" disabled={busy !== null}>
-            {busy === 'study' ? 'Saving…' : 'Add study material'}
+            {busy === 'study-materials' ? 'Saving…' : 'Add study material'}
           </button>
         </div>
-        {study.length > 0 && (
-          <ul style={{ listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gap: 10 }}>
-            {study.map((m) => (
-              <li key={m.id} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <a href={m.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1 }}>
-                  {m.subject ? `${m.subject} · ` : ''}
-                  {m.title} <span className={styles.dim}>({studySource(m.url)})</span>
-                </a>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => remove('study-materials', m.id, m.title)}>
-                  Delete
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Added items={study} onDelete={remove('study-materials')}>
+          {(m) => (
+            <a href={m.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1 }}>
+              {m.subject ? `${m.subject} · ` : ''}
+              {m.title} <span className={styles.dim}>({studySource(m.url)})</span>
+            </a>
+          )}
+        </Added>
       </form>
     </>
   );

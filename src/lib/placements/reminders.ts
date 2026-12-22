@@ -1,7 +1,7 @@
 import 'server-only';
 import { query } from '../db';
 import { sendPush } from '../push';
-import { addDays, todayISO } from '../time';
+import { addDays, formatClock, todayISO } from '../time';
 
 /**
  * Reminders for approved Pre-Placement Talks: one the evening before (from 7 pm) and one about an
@@ -47,11 +47,6 @@ export function remindersDue(
   return due;
 }
 
-function clock(time: string): string {
-  const [h, m] = time.split(':').map(Number);
-  return `${((h! + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h! < 12 ? 'am' : 'pm'}`;
-}
-
 interface DueRow {
   id: string;
   title: string;
@@ -81,7 +76,7 @@ export async function sendPlacementReminders(now: Date): Promise<number> {
       );
       if (!claimed.length) continue;
       const rolls = (await query<{ roll_no: string }>('SELECT roll_no FROM placement_attendees WHERE event_id = $1', [r.id])).map((a) => a.roll_no);
-      const when = kind === 'eve' ? `tomorrow at ${clock(r.time)}` : `today at ${clock(r.time)}`;
+      const when = `${kind === 'eve' ? 'tomorrow' : 'today'} at ${formatClock(r.time)}`;
       try {
         await sendPush(rolls, {
           title: kind === 'eve' ? `Tomorrow: ${r.title}` : `Starting soon: ${r.title}`,

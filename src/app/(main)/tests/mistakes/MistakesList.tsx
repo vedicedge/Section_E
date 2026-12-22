@@ -24,14 +24,9 @@ export function MistakesList({ quizzes, mistakes, cleared }: { quizzes: Notebook
   async function gotIt(m: Mistake) {
     setGone((s) => new Set(s).add(m.questionId));
     // keepalive: the tick is saved even if the student leaves the page straight away.
-    const res = await fetch('/api/mistakes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ questionId: m.questionId, cleared: true }),
-      keepalive: true,
-    }).catch(() => null);
-    if (!res?.ok) {
-      setError(res ? 'Could not save that. Please try again.' : 'You seem to be offline. Check your connection and try again.');
+    const res = await api('/api/mistakes', { questionId: m.questionId, cleared: true }, 'POST', { keepalive: true });
+    if (!res.ok) {
+      setError(res.code === 'network' ? res.error : 'Could not save that. Please try again.');
       setGone((s) => {
         const next = new Set(s);
         next.delete(m.questionId);
@@ -110,7 +105,7 @@ export function MistakesList({ quizzes, mistakes, cleared }: { quizzes: Notebook
       {clearedNow > 0 && (
         <p className={styles.meta} style={{ marginTop: 20 }}>
           {clearedNow} marked “Got it”.{' '}
-          <button type="button" className={styles.linkButton} onClick={bringBack}>
+          <button type="button" onClick={bringBack}>
             Bring them all back
           </button>
         </p>

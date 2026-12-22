@@ -1,14 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { api } from '@/lib/client-api';
 import { formatDateTime, formatDay, relativeTime } from '@/lib/time';
+import { ScriptBox, unreachable } from '../ScriptBox';
 import { LIMITS, type PostResult } from './shared';
 import styles from '../../admin.module.css';
 import css from './homework.module.css';
 import sq from './suggestions.module.css';
-import tt from '../timetable/timetable-admin.module.css';
 
 export interface SuggestionView {
   id: string;
@@ -298,40 +298,17 @@ function InboxSetup({ inbox, now }: { inbox: InboxInfo; now: number }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
   const [script, setScript] = useState<{ script: string; endpoint: string } | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-  const scriptRef = useRef<HTMLPreElement>(null);
 
   async function generate() {
     if (inbox.hasKey && !confirm('Generate a new setup script? The script you set up before stops working until you paste the new one into Apps Script.')) return;
     setBusy(true);
     setStatus(null);
-    setCopied(null);
     const res = await api<{ script: string; endpoint: string }>('/api/admin/homework/inbox-key', { sectionList: list.trim(), facultyDomain: domain.trim() });
     setBusy(false);
     if (!res.ok) return setStatus({ kind: 'error', text: res.error });
     setScript(res.data);
     setStatus({ kind: 'ok', text: 'Your setup script is ready below. Copy it now — for safety it is shown only once.' });
   }
-
-  async function copy() {
-    if (!script) return;
-    try {
-      await navigator.clipboard.writeText(script.script);
-      setCopied('Copied.');
-    } catch {
-      const el = scriptRef.current;
-      if (el) {
-        el.focus();
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        window.getSelection()?.removeAllRanges();
-        window.getSelection()?.addRange(range);
-      }
-      setCopied('Couldn’t copy automatically. The script is selected — press Ctrl+C (⌘C on a Mac).');
-    }
-  }
-
-  const local = script && (!script.endpoint.startsWith('https://') || /\/\/(localhost|127\.|\[::1\])/.test(script.endpoint));
 
   return (
     <details className={sq.setup} open={!inbox.hasKey}>
@@ -391,25 +368,8 @@ function InboxSetup({ inbox, now }: { inbox: InboxInfo; now: number }) {
             </li>
             <li>Choose “setUp” in the toolbar, press Run, and allow access to Gmail.</li>
           </ol>
-          <div className={tt.scriptBox}>
-            <div className={tt.scriptBar}>
-              <span className="label" id={`${uid}-script`}>
-                Setup script
-              </span>
-              <span className={styles.actions}>
-                <span className={tt.copied} aria-live="polite">
-                  {copied}
-                </span>
-                <button type="button" className={`btn btn--sm ${tt.tap}`} onClick={copy}>
-                  Copy script
-                </button>
-              </span>
-            </div>
-            <pre ref={scriptRef} className={tt.script} tabIndex={0} aria-labelledby={`${uid}-script`}>
-              <code>{script.script}</code>
-            </pre>
-          </div>
-          {local && (
+          <ScriptBox key={script.script} script={script.script} />
+          {unreachable(script.endpoint) && (
             <p className="notice notice--warn">
               Google can’t reach {script.endpoint}. Generate the script from the live site, otherwise it has nowhere to send emails.
             </p>

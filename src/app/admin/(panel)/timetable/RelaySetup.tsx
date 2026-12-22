@@ -1,9 +1,10 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { api } from '@/lib/client-api';
 import { formatDateTime, relativeTime } from '@/lib/time';
-import { copyKind, isGoogleLink, StatusNote, type Diagnostics, type PanelProps, type SaveResult, type Status } from './shared';
+import { ScriptBox, unreachable } from '../ScriptBox';
+import { isGoogleLink, StatusNote, type Diagnostics, type PanelProps, type SaveResult, type Status } from './shared';
 import styles from '../../admin.module.css';
 import css from './timetable-admin.module.css';
 
@@ -12,19 +13,14 @@ interface Setup {
   endpoint: string;
 }
 
-/** Google Apps Script can only call a public https address. */
-const unreachable = (endpoint: string) => !endpoint.startsWith('https://') || /\/\/(localhost|127\.|\[::1\])/.test(endpoint);
-
 export function RelaySetup({ d, now, onSaved }: PanelProps) {
   const uid = useId();
   const active = d.config.mode === 'relay';
-  const copy = d.cache && copyKind(d.cache) === 'relay' ? d.cache : null;
+  const copy = d.cache && d.cache.kind === 'relay' ? d.cache : null;
   const [url, setUrl] = useState(isGoogleLink(d.config.url) ? d.config.url : '');
   const [busy, setBusy] = useState<'generate' | 'activate' | null>(null);
   const [status, setStatus] = useState<Status>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-  const scriptRef = useRef<HTMLPreElement>(null);
 
   const quiet = Boolean(active && copy && now - Date.parse(copy.checkedAt) > d.relayQuietHours * 3600_000);
 
@@ -37,7 +33,6 @@ export function RelaySetup({ d, now, onSaved }: PanelProps) {
     }
     setBusy('generate');
     setStatus(null);
-    setCopied(null);
     const res = await api<Setup & { diagnostics: Diagnostics }>('/api/admin/timetable/relay-key', { url: url.trim() || undefined });
     setBusy(null);
     if (!res.ok) return setStatus({ kind: 'error', text: res.error });
@@ -54,24 +49,6 @@ export function RelaySetup({ d, now, onSaved }: PanelProps) {
     if (!res.ok) return setStatus({ kind: 'error', text: res.error });
     onSaved(res.data.diagnostics);
     setStatus({ kind: 'ok', text: 'Switched back to the relay. Its next run, within 2 hours, brings the timetable up to date.' });
-  }
-
-  async function copyScript() {
-    if (!setup) return;
-    try {
-      await navigator.clipboard.writeText(setup.script);
-      setCopied('Copied.');
-    } catch {
-      const el = scriptRef.current;
-      if (el) {
-        el.focus();
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        window.getSelection()?.removeAllRanges();
-        window.getSelection()?.addRange(range);
-      }
-      setCopied('Couldn’t copy automatically. The script is selected — press Ctrl+C (⌘C on a Mac).');
-    }
   }
 
   return (
@@ -183,26 +160,7 @@ export function RelaySetup({ d, now, onSaved }: PanelProps) {
       </p>
       <StatusNote status={status} />
 
-      {setup && (
-        <div className={css.scriptBox}>
-          <div className={css.scriptBar}>
-            <span className="label" id={`${uid}-script`}>
-              Setup script
-            </span>
-            <span className={styles.actions}>
-              <span className={css.copied} aria-live="polite">
-                {copied}
-              </span>
-              <button type="button" className={`btn btn--sm ${css.tap}`} onClick={copyScript}>
-                Copy script
-              </button>
-            </span>
-          </div>
-          <pre ref={scriptRef} className={css.script} tabIndex={0} aria-labelledby={`${uid}-script`}>
-            <code>{setup.script}</code>
-          </pre>
-        </div>
-      )}
+      {setup && <ScriptBox key={setup.script} script={setup.script} />}
       {setup && unreachable(setup.endpoint) && (
         <p className="notice notice--warn">
           Google can’t reach <code className={css.code}>{setup.endpoint}</code>. Generate the script from the live site (or set{' '}

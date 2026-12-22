@@ -1,10 +1,8 @@
-import { ok, readJson, requireAdmin, route } from '@/lib/http';
+import { adminDelete, ok, readJson, requireAdmin, route, type IdContext } from '@/lib/http';
 import { deleteQuiz, saveQuiz } from '@/lib/quizzes/repo';
 import { quizInputSchema } from '@/lib/quizzes/schema';
 
-type Ctx = { params: Promise<{ id: string }> };
-
-export const PUT = route<Ctx>(async (req, { params }) => {
+export const PUT = route<IdContext>(async (req, { params }) => {
   await requireAdmin();
   const { id } = await params;
   const input = await readJson(req, quizInputSchema);
@@ -12,8 +10,4 @@ export const PUT = route<Ctx>(async (req, { params }) => {
   return ok({ id });
 });
 
-export const DELETE = route<Ctx>(async (_req, { params }) => {
-  await requireAdmin();
-  await deleteQuiz((await params).id);
-  return ok({ ok: true });
-});
+export const DELETE = adminDelete(deleteQuiz);

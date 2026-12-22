@@ -1,4 +1,4 @@
-import { HttpError, ok, requireAdmin, route } from '@/lib/http';
+import { assertSize, HttpError, ok, requireAdmin, route } from '@/lib/http';
 import { getTimetableConfig, getTimetableDiagnostics, ingestWorkbook, saveTimetableConfig } from '@/lib/timetable/service';
 import { SourceError } from '@/lib/timetable/source';
 import { looksLikeXlsx } from '@/lib/xlsx';
@@ -11,9 +11,7 @@ const MAX_UPLOAD = 15 * 1024 * 1024;
 /** Manual upload: the admin sends the .xlsx whenever the official sheet changes. */
 export const POST = route(async (req) => {
   await requireAdmin();
-  if (Number(req.headers.get('content-length') ?? 0) > MAX_UPLOAD + 64 * 1024) {
-    throw new HttpError(413, 'That file is larger than 15 MB.', 'too_large');
-  }
+  assertSize(req, MAX_UPLOAD + 64 * 1024, 'That file is larger than 15 MB.');
   let form: FormData;
   try {
     form = await req.formData();

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { startTransition, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
-import { api, type ApiResult } from '@/lib/client-api';
+import { api } from '@/lib/client-api';
 import {
   DEBOUNCE_MS,
   EMPTY_RECORD,
@@ -39,28 +39,9 @@ interface Toast {
 
 const REFRESH_AFTER_MS = 60_000;
 
-/**
- * `api()` for strikes, with `keepalive` so a tap made just before the tab closes or hides still
- * reaches the server (the debounce would otherwise hold it back).
- */
-async function postHearts(body: { subjectId: string; delta: number }): Promise<ApiResult<HeartsResponse>> {
-  try {
-    const res = await fetch('/api/attendance/hearts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      cache: 'no-store',
-      keepalive: true,
-    });
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      return { ok: false, status: res.status, code: json?.error?.code ?? 'error', error: json?.error?.message ?? `Request failed (${res.status}).` };
-    }
-    return { ok: true, data: json as HeartsResponse };
-  } catch {
-    return { ok: false, status: 0, code: 'network', error: 'You seem to be offline. Check your connection and try again.' };
-  }
-}
+/** `keepalive`: a tap made just before the tab closes or hides still counts (the debounce would otherwise hold it back). */
+const postHearts = (body: { subjectId: string; delta: number }) =>
+  api<HeartsResponse>('/api/attendance/hearts', body, 'POST', { keepalive: true });
 
 const seed = (view: AttendanceView): Records => Object.fromEntries(view.subjects.map((s) => [s.id, s.record]));
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

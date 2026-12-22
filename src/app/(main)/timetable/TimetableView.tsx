@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SessionList, type SessionView } from '@/components/SessionList';
 import type { Grid } from '@/lib/grid';
-import { WEEKDAYS, addDays, formatClock, formatDay, minutesNow, startOfWeek, toMinutes, weekdayOf } from '@/lib/time';
+import { MONTHS, WEEKDAYS, addDays, formatClock, formatDay, minutesNow, startOfWeek, toMinutes, weekdayOf } from '@/lib/time';
 import { OriginalSheet } from './OriginalSheet';
 import styles from './timetable.module.css';
 
@@ -24,8 +24,6 @@ interface Change {
   after: string | null;
   detectedAt: string;
 }
-
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function TimetableView({
   sessions,
@@ -135,7 +133,7 @@ export function TimetableView({
                 ←
               </button>
               <p className={styles.weekLabel}>
-                Week of {Number(week.slice(8))} {SHORT_MONTHS[Number(week.slice(5, 7)) - 1]}
+                Week of {Number(week.slice(8))} {MONTHS[Number(week.slice(5, 7)) - 1]}
               </p>
               <button
                 type="button"

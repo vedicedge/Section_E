@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { columnName } from '@/lib/grid';
 import { describeCell, parseDateText, parseTimeRange, parseTimetable, sectionPart } from '@/lib/timetable/parse';
 import { grid } from './helpers';
 
 const TODAY = '2026-10-11';
+
+it('names columns the way a spreadsheet does', () => {
+  expect([0, 25, 26, 51, 701, 702].map(columnName)).toEqual(['A', 'Z', 'AA', 'AZ', 'ZZ', 'AAA']);
+});
 
 describe('parseTimeRange', () => {
   it('reads common slot formats', () => {
