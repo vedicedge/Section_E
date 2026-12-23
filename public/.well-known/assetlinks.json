@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.section_e_lilac",
+      "sha256_cert_fingerprints": ["E6:93:77:33:7D:89:B9:8C:26:3C:36:29:AA:77:2A:92:F3:51:07:3D:98:88:61:8B:04:C9:F1:05:A7:E6:3A:75"]
+    }
+  }
+]

@@ -1239,6 +1239,11 @@ ${istDay(5)}, MM II, End-term exam`);
       await expect(student.getByRole('heading', { level: 1, name: heading })).toBeVisible();
       await expect(student.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
     }
+    // The Android app still needs its link file while the site is closed.
+    const links = await student.request.get('/.well-known/assetlinks.json');
+    expect(links.status()).toBe(200);
+    expect(links.headers()['content-type']).toContain('application/json');
+    expect((await links.json())[0].target.package_name).toBe('app.vercel.section_e_lilac');
     const echo = await student.request.get('/echo', { maxRedirects: 0 });
     expect(new URL(echo.headers()['location']!, 'http://localhost:3200').pathname).toBe('/');
     const cron = await student.request.get('/api/cron/homework-reminders', { headers: { Authorization: 'Bearer e2e-cron-secret' } });
