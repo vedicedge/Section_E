@@ -73,6 +73,7 @@ Without the PIN, anyone could type a classmate's roll number and see their seat 
 - All visitors share one parsed copy cached in Postgres.
 - **Who can see it:** a copy that arrives through the relay or an upload comes from a restricted sheet, so it is shown only to registered students. A public share link is shown to everyone.
 - **States:** a loading skeleton, *Live · synced 2 min ago*, *Sheet last edited …*, an error state, and a *stale copy* warning if the source can't be reached but an earlier copy exists.
+- **Exams:** exams saved in `/admin/dates` appear on their day in the timetable and in the landing schedule, even when the sheet doesn't list them. They show a seat only when an *exam* seating plan has one, and homework's "next class" ignores them.
 - **Change detection:** when the content changes, every Section E session is compared with the previous version. Changes from the last 72 hours are listed ("CF → OM"), and the affected classes are badged.
 - **Layout detection** (`src/lib/timetable/parse.ts`) reads:
   - time slots across the top or down the side;

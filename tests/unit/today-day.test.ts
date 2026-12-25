@@ -34,6 +34,12 @@ describe('displayDayIndex', () => {
     expect(displayDayIndex([noEnd, tomorrow], today, at('15:15'))).toBe(1);
   });
 
+  it('allows three hours for an exam, whose end is not known', () => {
+    const exam = { date: today, sessions: [{ ...s('14:00', null), status: 'exam' }] };
+    expect(displayDayIndex([exam, tomorrow], today, at('16:59'))).toBe(0);
+    expect(displayDayIndex([exam, tomorrow], today, at('17:00'))).toBe(1);
+  });
+
   it('keeps today when the sheet has no times at all', () => {
     expect(displayDayIndex([{ date: today, sessions: [s(null, null)] }, tomorrow], today, at('23:00'))).toBe(0);
   });

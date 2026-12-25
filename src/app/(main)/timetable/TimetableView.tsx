@@ -149,7 +149,9 @@ export function TimetableView({
 
           <div className={styles.days} role="group" aria-label="Day">
             {(dated ? weekDays : WEEKDAYS.filter((d) => d !== 'Sun' || sessions.some((s) => s.day === 'Sun'))).map((d) => {
-              const count = sessions.filter((s) => (dated ? s.date === d : s.day === d)).length;
+              const list = sessions.filter((s) => (dated ? s.date === d : s.day === d));
+              const count = list.length;
+              const unit = list.every((s) => s.exam) ? 'exam' : 'session';
               const label = dated ? weekdayOf(d) : d;
               const isTodayTab = dated ? d === today : d === weekdayOf(today);
               return (
@@ -163,7 +165,7 @@ export function TimetableView({
                 >
                   <span className={styles.dayName}>{label}</span>
                   {dated && <span className={`${styles.dayNum} tabular`}>{Number(d.slice(8))}</span>}
-                  <span className={styles.dayCount}>{count ? `${count} session${count === 1 ? '' : 's'}` : '—'}</span>
+                  <span className={styles.dayCount}>{count ? `${count} ${unit}${count === 1 ? '' : 's'}` : '—'}</span>
                 </button>
               );
             })}

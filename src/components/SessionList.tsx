@@ -17,6 +17,8 @@ export interface SessionView {
   seat?: { rowLabel: string; seatNumber: number } | null;
   changed?: { before: string | null } | null;
   isNow?: boolean;
+  /** Set for an exam that the admin saved under Dates & exams. */
+  exam?: { title: string; details: string };
 }
 
 const STATUS_LABEL: Record<SessionView['status'], string | null> = {
@@ -32,8 +34,8 @@ export function SessionList({ sessions, showSeats = true }: { sessions: SessionV
     <ol className={styles.list}>
       {sessions.map((s) => {
         const title = s.planTitle ?? s.subject ?? s.text;
-        const status = STATUS_LABEL[s.status];
-        const details = [s.planCode && s.planTitle ? s.planCode : null, s.faculty, s.room].filter(Boolean);
+        const status = s.exam ? 'Exam' : STATUS_LABEL[s.status];
+        const details = [s.exam && s.exam.title !== title ? s.exam.title : null, s.planCode && s.planTitle ? s.planCode : null, s.faculty, s.room].filter(Boolean);
         return (
           <li key={s.id} className={`${styles.row} ${s.status === 'cancelled' ? styles.cancelled : ''} ${s.isNow ? styles.now : ''}`}>
             <div className={`${styles.time} tabular`}>
@@ -62,9 +64,10 @@ export function SessionList({ sessions, showSeats = true }: { sessions: SessionV
                   {details.length > 0 && <span>{details.join(' · ')}</span>}
                 </p>
               )}
-              {s.planTitle && !s.faculty && !s.room && s.text !== title && s.text.length < 140 && (
+              {s.planTitle && !s.exam && !s.faculty && !s.room && s.text !== title && s.text.length < 140 && (
                 <p className={styles.raw}>“{s.text.replace(/\n/g, ' · ')}”</p>
               )}
+              {s.exam?.details && <p className={styles.raw}>{s.exam.details}</p>}
               {s.changed?.before && <p className={styles.raw}>Previously: {s.changed.before.replace(/\n/g, ' · ')}</p>}
             </div>
             {showSeats && (

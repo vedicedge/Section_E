@@ -1,18 +1,27 @@
 import 'server-only';
 import { getTimetable, type TimetableState } from './timetable/service';
 import type { Session } from './timetable/parse';
+import { withExams, type TimetableRow } from './timetable/exams';
 import { matchSubject, type SubjectRef } from './timetable/match';
 import { activePlanSummaries, planStatus, type PlanSummary } from './seating/repo';
 import type { DueContext } from './homework/due';
+import { savedExams } from './key-dates';
 import { addDays, minutesNow, todayISO, toMinutes, weekdayOf } from './time';
+
+/** The name a row goes by, and the plan its seat is on. */
+interface RowPlan {
+  planId: string | null;
+  planCode: string | null;
+  planTitle: string | null;
+}
 
 export interface DaySchedule {
   date: string;
-  sessions: (Session & { planId: string | null; planCode: string | null; planTitle: string | null })[];
+  sessions: (TimetableRow & RowPlan)[];
 }
 
 /** Sessions that apply to a calendar date: dated rows, or weekday rows of a recurring timetable. */
-export function sessionsOn(sessions: Session[], date: string): Session[] {
+export function sessionsOn<T extends Session>(sessions: T[], date: string): T[] {
   const dated = sessions.some((s) => s.date);
   return sessions.filter((s) => (dated ? s.date === date : s.day === weekdayOf(date)));
 }
@@ -22,6 +31,14 @@ export function pickPlan(session: Session, plans: PlanSummary[], date: string): 
   const valid = plans.filter((p) => planStatus(p, date) === 'current');
   const exam = session.status === 'exam' ? matchSubject(session.text, valid.filter((p) => p.kind === 'exam')) : null;
   return exam ?? matchSubject(session.text, valid.filter((p) => p.kind === 'class')) ?? matchSubject(session.text, valid);
+}
+
+/** A saved exam has a seat only when an exam plan gives one: the seat in class says nothing about the exam hall. */
+export function planFor(row: TimetableRow, plans: PlanSummary[], date: string): RowPlan {
+  const plan = pickPlan(row, plans, date);
+  const named = plan ?? (row.exam ? matchSubject(row.text, plans) : null);
+  const seated = row.exam && plan?.kind !== 'exam' ? null : plan;
+  return { planId: seated?.id ?? null, planCode: named?.code ?? null, planTitle: named?.title ?? null };
 }
 
 /**
@@ -42,22 +59,17 @@ export async function classContext(subjects: SubjectRef[]): Promise<DueContext |
   };
 }
 
-export async function upcomingSchedule(days = 7): Promise<{ state: TimetableState; days: DaySchedule[] }> {
-  const [state, plans] = await Promise.all([getTimetable(), activePlanSummaries()]);
+/** The days ahead that have classes or, with `exams`, saved exams. */
+export async function upcomingSchedule(days = 7, opts: { exams?: boolean } = {}): Promise<{ state: TimetableState; days: DaySchedule[] }> {
+  const [state, plans, exams] = await Promise.all([getTimetable(), activePlanSummaries(), opts.exams ? savedExams() : []]);
   if ((state.status !== 'ok' && state.status !== 'stale') || !state.data.detection.ok) return { state, days: [] };
   const today = todayISO();
+  const rows = withExams(state.data.sessions, exams, plans);
   const out: DaySchedule[] = [];
   for (let i = 0; i < days; i++) {
     const date = addDays(today, i);
-    const list = sessionsOn(state.data.sessions, date);
-    if (!list.length) continue;
-    out.push({
-      date,
-      sessions: list.map((s) => {
-        const plan = pickPlan(s, plans, date);
-        return { ...s, planId: plan?.id ?? null, planCode: plan?.code ?? null, planTitle: plan?.title ?? null };
-      }),
-    });
+    const list = sessionsOn(rows, date);
+    if (list.length) out.push({ date, sessions: list.map((s) => ({ ...s, ...planFor(s, plans, date) })) });
   }
   return { state, days: out };
 }

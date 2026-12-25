@@ -50,7 +50,7 @@ export async function TodayInE({ student }: Props) {
   if (!student && membersOnly((await getTimetableConfig()).mode)) return <MembersOnly />;
 
   const [{ state, days }, seats] = await Promise.all([
-    upcomingSchedule(7),
+    upcomingSchedule(7, { exams: true }),
     student ? seatsForStudent(student.rollNo) : Promise.resolve([]),
   ]);
   const seatByPlan = new Map(seats.filter((s) => s.seat).map((s) => [s.plan.id, s.seat!]));

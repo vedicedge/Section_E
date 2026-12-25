@@ -17,7 +17,7 @@ export default async function AdminDates() {
           <h1 className={styles.title}>Dates &amp; exams</h1>
           <p className={styles.lede}>
             Exams, TOD presentations, class quizzes and events. Students see the next two weeks in “Coming up” on the home page, next to their
-            own homework and mock tests. Exams also drive the countdown card.
+            own homework and mock tests. Exams also drive the countdown card and show in the timetable on their day.
           </p>
         </div>
       </header>

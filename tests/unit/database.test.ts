@@ -226,6 +226,37 @@ describe('key dates', () => {
   });
 });
 
+describe('exams in the timetable', () => {
+  const upcoming = async (opts?: { exams: boolean }) => {
+    const { upcomingSchedule } = await import('@/lib/schedule');
+    return (await upcomingSchedule(7, opts)).days;
+  };
+
+  it('show on days without classes too, with the subject’s name and never the class seat', async () => {
+    // Saved by the test above: SM at 10:00 and CF at 14:00 in three days, and one without a time or subject.
+    await query(
+      `INSERT INTO seating_plans (id, code, title, kind, layout, position, valid_to) VALUES ('sm', 'SM', 'Strategy', 'class', '[]', 0, $1), ('cf', 'CF', 'Finance', 'class', '[]', 1, NULL), ('cfx', 'CF', 'Finance exam', 'exam', '[]', 2, NULL)`,
+      [addDays(todayISO(), 1)],
+    );
+    const days = await upcoming({ exams: true });
+    expect(days.map((d) => d.date)).toEqual([1, 2, 3].map((n) => addDays(todayISO(), n)));
+    expect(days[2]!.sessions.map((s) => [s.start, s.planTitle, s.planId, s.text, s.exam?.title])).toEqual([
+      // The class plan has run out by then, but it still knows the name.
+      ['10:00', 'Strategy', null, 'SM', 'First'],
+      ['14:00', 'Finance exam', 'cfx', 'CF', 'Later'],
+      [null, null, null, 'No time', 'No time'],
+    ]);
+  });
+
+  it('are not taken for classes: the next class, homework deadlines and Echo stay as they were', async () => {
+    const { classContext } = await import('@/lib/schedule');
+    expect((await upcoming()).map((d) => d.date)).toEqual([1, 2].map((n) => addDays(todayISO(), n)));
+    const ctx = await classContext([{ code: 'SM', title: 'Strategy', aliases: [] }]);
+    expect(ctx!.sessions.every((s) => s.date! < addDays(todayISO(), 3))).toBe(true);
+    await query('DELETE FROM seating_plans');
+  });
+});
+
 describe('evening reminder', () => {
   it('reads every tick once and sends each student only what they have left', async () => {
     const { createHomework, setDone } = await import('@/lib/homework/repo');

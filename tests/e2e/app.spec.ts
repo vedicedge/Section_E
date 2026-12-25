@@ -782,6 +782,24 @@ ${istDay(5)}, MM II, End-term exam`);
     await expect(up).toContainText('Tomorrow');
     await expect(up).toContainText('End-term exam');
 
+    // The exams are in the timetable too, on days the sheet has no classes for.
+    await student.goto('/timetable');
+    await expect(student.getByRole('tab', { name: 'Official sheet' })).toBeVisible();
+    const examOn = async (offset: number) => {
+      const day = student.getByRole('button', { name: new RegExp(`${Number(istDay(offset).slice(8))}\\s*1 exam$`) });
+      if (!(await day.isVisible())) await student.getByRole('button', { name: 'Next week' }).click();
+      await day.click();
+      return student.getByRole('listitem').filter({ hasText: 'End-term exam' });
+    };
+    const cf = await examOn(3);
+    await expect(cf).toContainText('10:00 am');
+    await expect(cf).toContainText('Corporate Finance');
+    // Their seat in class is not their seat in the exam.
+    await expect(cf.getByText('Your seat')).toHaveCount(0);
+    const mm = await examOn(5);
+    await expect(mm).toContainText('MM II');
+    await expect(mm).toContainText('Time TBA');
+
     // Opening Alerts (here from an old link) counts the notice as seen.
     await student.goto('/announcements');
     await expect(student).toHaveURL(/\/alerts$/);

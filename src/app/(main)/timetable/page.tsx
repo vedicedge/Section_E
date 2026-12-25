@@ -2,7 +2,9 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTimetable, getTimetableSheets, membersOnly, type TimetableMode } from '@/lib/timetable/service';
-import { pickPlan } from '@/lib/schedule';
+import { withExams } from '@/lib/timetable/exams';
+import { savedExams } from '@/lib/key-dates';
+import { planFor } from '@/lib/schedule';
 import { activePlanSummaries, seatsForStudent } from '@/lib/seating/repo';
 import { getStudent } from '@/lib/session';
 import { formatDateTime, relativeTime, todayISO } from '@/lib/time';
@@ -60,7 +62,7 @@ function TimetableSkeleton() {
 }
 
 async function TimetableBody() {
-  const [state, plans, student] = await Promise.all([getTimetable(), activePlanSummaries(), getStudent()]);
+  const [state, plans, student, exams] = await Promise.all([getTimetable(), activePlanSummaries(), getStudent(), savedExams()]);
 
   if ('mode' in state && membersOnly(state.mode) && !student) {
     return (
@@ -140,10 +142,11 @@ async function TimetableBody() {
   const changeByKey = new Map(state.changes.filter((c) => c.after).map((c) => [c.key, c]));
   const today = todayISO();
 
-  const sessions: TimetableSession[] = state.data.sessions.map((s) => {
-    const plan = pickPlan(s, plans, s.date ?? today);
+  const rows = withExams(state.data.sessions, exams, plans);
+  const sessions: TimetableSession[] = rows.map((s) => {
+    const { planId, planCode, planTitle } = planFor(s, plans, s.date ?? today);
     const change = changeByKey.get(s.key);
-    const seat = plan ? seatByPlan.get(plan.id) : undefined;
+    const seat = planId ? seatByPlan.get(planId) : undefined;
     return {
       id: s.id,
       key: s.key,
@@ -159,10 +162,11 @@ async function TimetableBody() {
       status: s.status,
       sheet: s.sheet,
       cell: s.cell,
-      planCode: plan?.code ?? null,
-      planTitle: plan?.title ?? null,
+      planCode,
+      planTitle,
       seat: seat ? { rowLabel: seat.rowLabel, seatNumber: seat.seatNumber } : null,
       changed: change ? { before: change.before } : null,
+      exam: s.exam,
     };
   });
 
@@ -238,7 +242,7 @@ async function TimetableBody() {
         sessions={sessions}
         sheets={await getTimetableSheets()}
         detected={state.data.detection.ok}
-        summary={state.data.detection.summary}
+        summary={`${state.data.detection.summary}${rows.some((s) => s.exam) ? ' Exams come from the dates the admin saved, not from the sheet.' : ''}`}
         changes={state.changes}
         today={today}
         showSeats={Boolean(student)}
